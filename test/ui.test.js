@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AlertCooldown, alerts } from '../public/js/alerts.js';
-import { stateInfo, toolAction, currentAction, matchesError } from '../public/js/task.js';
+import { stateInfo, toolAction, currentAction, matchesError, attentionInfo, nextStep } from '../public/js/task.js';
 import { Hud } from '../public/js/hud.js';
 
 test('工具动作只在有明确测试证据时标为测试', () => {
@@ -88,4 +88,47 @@ test('系统提醒保留关联错误目标，点击回调不会丢失', () => {
     alerts.send({ sid: 's', kind: 'error', target }, { toast: () => {}, open: (sid, event) => opened = { sid, event } });
     assert.deepEqual(opened, { sid: 's', event: target });
   } finally { Object.assign(alerts, saved); }
+});
+
+test('待关注只收纳明确等待和停滞，不把推测或执行中的错误当作待办', () => {
+  assert.equal(attentionInfo({ status: 'waiting', guess: false }).rank, 0);
+  assert.equal(attentionInfo({ status: 'stalled' }).rank, 1);
+  for (const s of [{ status: 'waiting', guess: true }, { status: 'working', lastError: { text: 'error' } }, { status: 'done', lastTurnEndReason: 'interrupted' }, { status: 'idle' }, { status: 'sleep' }]) assert.equal(attentionInfo(s), null);
+  const hud = Object.create(Hud.prototype);
+  assert.match(hud.attentionHtml([{ id: 's', title: '<script>x</script>', status: 'waiting', agent: 'codex', project: 'p' }]), /&lt;script&gt;/);
+  assert.match(hud.attentionHtml([], 2), /2 个疑似等待/);
+});
+
+test('操作建议指向原终端；执行、等待和演示均不建议开启恢复会话', () => {
+  for (const agent of ['codex', 'claude']) {
+    const info = nextStep({ agent, status: 'waiting' });
+    assert.match(info.text, agent === 'codex' ? /Codex/ : /Claude Code/);
+    assert.match(info.text, /原终端或窗口/); assert.equal(info.resume, false);
+  }
+  const active = nextStep({ status: 'working', turnSummary: { toolErrors: 1 } });
+  assert.equal(active.resume, false); assert.match(active.note, /仍在继续处理/);
+  assert.equal(nextStep({ agent: 'codex', status: 'sleep' }).resume, true);
+  assert.equal(nextStep({ agent: 'custom', status: 'sleep' }).resume, false);
+  assert.equal(nextStep({ status: 'idle' }, { demo: true }).resume, false);
+  assert.match(nextStep({ status: 'waiting' }, { demo: true }).text, /自动继续/);
+  const hud = Object.create(Hud.prototype);
+  assert.doesNotMatch(hud.taskCardHtml({ agent: 'codex', status: 'waiting' }), /data-do="copy"/);
+  assert.match(hud.taskCardHtml({ id: 's', agent: 'codex', status: 'sleep' }), /data-do="copy"/);
+});
+
+test('详情默认折叠，展开选择按会话独立，不隐藏提醒定位区域', () => {
+  const hud = Object.create(Hud.prototype); hud.sid = 'a'; hud.sections = new Map();
+  assert.doesNotMatch(hud.detailSection('technical', '技术详情', '', '内容'), / open>/);
+  hud.sections.set('a', new Set(['technical']));
+  assert.match(hud.detailSection('technical', '技术详情', '', '内容'), / open>/);
+  hud.sid = 'b'; assert.doesNotMatch(hud.detailSection('technical', '技术详情', '', '内容'), / open>/);
+  hud.errorTarget = { ts: 1 }; hud.errorContext = { ts: 1, isError: true, errorText: '原错误' };
+  assert.match(hud.errorContextHtml(), /原错误/); assert.doesNotMatch(hud.errorContextHtml(), /<details/);
+});
+
+test('简洁摘要保留部分记录提示，不将累计 tokens 或缺失时长变成完整指标', () => {
+  const hud = Object.create(Hud.prototype);
+  const html = hud.turnSummaryHtml({ tokens: 987654321, turnSummary: { outcome: 'running', durationMs: null, toolCalls: 2, toolErrors: 0, coverage: 'partial' } });
+  assert.match(html, /2 次/); assert.match(html, /暂无记录/); assert.match(html, /数字仅为已观测值/);
+  assert.doesNotMatch(html, /987654321|\d+%/);
 });

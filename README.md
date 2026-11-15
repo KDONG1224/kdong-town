@@ -74,10 +74,12 @@ npm run hooks:install    # 卸载：npm run hooks:uninstall
 - **提醒证据**：区分“已确认等待”“疑似等待”和“长时间无活动”；共用 60 秒冷却。疑似等待仅发轻量站内提示。点击错误提醒直达对应错误记录；声音和系统通知继续默认关闭。
 - **本轮执行摘要**：记录最近一轮的时间、工具调用与错误、结束/中断信息和最后动作；数据缺失时显示“暂无记录”或“已观测”。本轮结束不等于任务成功，摘要不包含会话累计 Token。
 - **一键演示**：会话面板点击“体验演示”，约 24 秒自动播放完整流程；可重新演示或退出。演示的场景、会话、统计、报表、事件流均与真实会话隔离，不执行真实命令。
+- **待关注会话**：左侧顶部集中展示明确等待和长时间无活动，直接显示原因与建议；疑似等待和仍在工作的报错会话保留在普通列表，不自动成为人工待办。筛选后关注区与列表使用相同范围。
+- **简洁详情**：默认显示任务、动作、下一步建议与时长/调用/工具错误三个关键数字。“本轮记录”“技术详情”“事件时间线”按需展开，展开状态按会话记住，实时更新不会将其收起。
 
-![本轮执行摘要（全部为模拟数据）](docs/screenshots/task-summary.png)
+![简洁任务详情（全部为模拟数据）](docs/screenshots/compact-detail.png)
 
-更多截图：[一键演示](docs/screenshots/demo-mode.png) · [错误定位](docs/screenshots/error-location.png) · [演示复盘](docs/screenshots/demo-recap.png) · [工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
+更多截图：[待关注会话](docs/screenshots/attention-overview.png) · [一键演示](docs/screenshots/demo-mode.png) · [错误定位](docs/screenshots/error-location.png) · [演示复盘](docs/screenshots/demo-recap.png) · [工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
 
 ### Windows 安装与运行（PowerShell）
 
@@ -114,6 +116,8 @@ npm run demo
 演示查询复用 `/api/state`、`/api/session/:id`、`/api/events`、`/api/report`、`/api/stream`，使用 `mode=demo` 选择隔离数据源。演示下不展示真实项目、派单记录和 Agent 配置，派单、添加/删除 Agent、通用写入等操作会被服务端拒绝。退出演示后保留原本的派单权限限制。
 
 点击红色错误提醒后，详情中会展开带时间和工具名的关联错误，并自动滚动、聚焦到该记录。即使最近错误已经变化，也不会跳错；记录超过事件保留范围或服务重启后无法匹配时，会明确显示“暂无对应记录”。
+
+明确等待时，建议回到 Codex / Claude Code 等原终端或窗口处理授权或提问，小镇不能代为批准。待命或休眠时才提供按需复制恢复命令的入口，并提示原窗口仍开着时直接返回原窗口；复制命令不会执行任务。执行中的工具错误也可能由 Agent 继续处理，不应仅因报错就重复派单。
 
 原有派单功能需要 Claude Code / Codex CLI 已安装、可从服务进程的 PATH 找到，且项目目录已在会话日志中出现。派单会启动真实 Agent；演示脚本和测试不启动真实 Agent。原有定时任务读取 crontab / launchd，Windows 没有这些来源时显示空列表，不会读取 Windows 任务计划程序。可选 hooks 安装会更改用户配置，建议确认 CLI 的 hook 格式兼容后再使用；无需安装 hooks 也可读取日志。
 

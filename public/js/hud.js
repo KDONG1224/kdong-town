@@ -1,7 +1,7 @@
 // 2D 面板：统计条、会话列表、右侧抽屉（详情 / 报表 / 定时 / 派单 / 事件）、工具栏、提示
 import { getJSON, postJSON } from './api.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
-import { stateInfo, currentAction, toolAction, matchesError } from './task.js';
+import { stateInfo, currentAction, toolAction, matchesError, attentionInfo, nextStep } from './task.js';
 
 const $ = (id) => document.getElementById(id);
 const ORDER = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
@@ -67,6 +67,8 @@ export class Hud {
     this.report = { days: 7, metric: 'turns', data: null, at: 0 };
     this.html = {};
     this.toastsShown = new Map();
+    this.sections = new Map();
+    this.detailAt = 0;
     this.timers = {};
 
     this.buildToolbar();
@@ -107,6 +109,13 @@ export class Hud {
       if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.toast')) { e.preventDefault(); e.target.click(); }
     });
     $('drawer-body').addEventListener('click', (e) => this.onDrawerClick(e));
+    $('drawer-body').addEventListener('toggle', (e) => {
+      const section = e.target;
+      if (!section.matches('details[data-section]') || !section.isConnected || section.dataset.detailSid !== this.sid) return;
+      const open = this.sections.get(this.sid) || new Set();
+      if (section.open) open.add(section.dataset.section); else open.delete(section.dataset.section);
+      this.sections.set(this.sid, open);
+    }, true);
     $('drawer-body').addEventListener('submit', (e) => { e.preventDefault(); e.target.id === 'agent-form' ? this.addAgent(e.target) : this.submitDispatch(e.target); });
   }
 
@@ -149,6 +158,8 @@ export class Hud {
     this.errorTarget = null;
     this.errorContext = undefined;
     this.events = [];
+    this.sections.clear();
+    this.detailAt = 0;
     this.report = { days: 7, metric: 'turns', data: null, at: 0 };
     this.html = {};
     this.setFilter(null);
@@ -171,15 +182,15 @@ export class Hud {
     const t = snap.today?.total || {};
     this.put('stats', [
       ['run', c.working || 0, '运行中'],
-      ['hot', c.waiting || 0, '等你处理'],
-      ['warn', c.stalled || 0, '需留意'],
+      ['hot', snap.sessions.filter((s) => s.status === 'waiting' && !s.guess).length, '待你确认'],
+      ['warn', c.stalled || 0, '建议检查'],
       ['', t.turns || 0, this.demo ? '演示结束轮次' : '今日完成轮次', 'report'],
       ['', fmtNum(t.tokens), this.demo ? '模拟 tokens' : '今日 tokens', 'report'],
       ['', `${Math.round(t.minutes || 0)}`, this.demo ? '模拟工作分钟' : '今日工作分钟', 'report'],
     ].map(([cls, n, label, click]) => `<div class="stat ${cls && n ? cls : ''}"${click ? ` data-click="${click}"` : ''}><b>${n}</b><span>${label}</span></div>`).join(''));
     this.renderSessions();
     this.renderAgents();
-    if (this.tab === 'detail' && this.sid && !this.detailAt) this.loadDetail();
+    if (this.tab === 'detail' && this.sid && (!this.detailAt || Date.now() - this.detailAt >= 3000)) this.loadDetail();
   }
 
   setFilter(f) {
@@ -204,12 +215,16 @@ export class Hud {
     if (!this.showSleep) list = list.filter((s) => s.status !== 'sleep');
     list = [...list].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
 
+    const attention = list.filter((s) => attentionInfo(s)).sort((a, b) => attentionInfo(a).rank - attentionInfo(b).rank || b.lastActivity - a.lastActivity);
+    const others = list.filter((s) => !attentionInfo(s));
+
     const groups = new Map();
-    for (const s of list) {
+    for (const s of others) {
       if (!groups.has(s.project)) groups.set(s.project, []);
       groups.get(s.project).push(s);
     }
-    let html = '';
+    let html = this.attentionHtml(attention, list.filter((s) => s.status === 'waiting' && s.guess).length);
+    if (attention.length && others.length) html += '<div class="other-sessions">其他会话</div>';
     for (const [project, items] of groups) {
       const top = items[0].status;
       html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="只看这个项目"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(project)}</b><em>${items.length}</em></div>`;
@@ -222,9 +237,19 @@ export class Hud {
       }
       html += '</div>';
     }
-    if (!list.length) html = `<div class="empty-tip">${this.filter ? '筛选条件下没有会话' : '还没有活跃的会话。<br>打开 Claude Code 或 Codex 干点活，这里就热闹了。'}</div>`;
-    if (hidden) html += `<div class="hidden-tip">另有 ${hidden} 个休眠会话（超过 24 小时没动静）</div>`;
+    if (!list.length) html += `<div class="empty-tip">${this.filter ? '筛选条件下没有会话' : '还没有活跃的会话。<br>打开 Claude Code 或 Codex 干点活，这里就热闹了。'}</div>`;
+    if (hidden) html += `<div class="hidden-tip">另有 ${hidden} 个休眠或已退出会话</div>`;
     this.put('sessions', html);
+  }
+
+  attentionHtml(list, suspected = 0) {
+    if (!list.length) return `<div class="attention-empty">暂无明确等待或停滞${suspected ? ` · ${suspected} 个疑似等待见下方` : ''}</div>`;
+    return `<section class="attention" aria-label="需要关注的会话"><div class="attention-head"><b>需要关注</b><span>${this.filter ? '当前筛选 · ' : ''}${list.length} 个会话</span></div>
+      ${list.map((s) => { const info = attentionInfo(s); return `<button type="button" class="attention-row ${s.status}${s.id === this.sid && this.tab === 'detail' ? ' sel' : ''}" data-sid="${esc(s.id)}" style="--attention-color:${STATUS[s.status].color}">
+        <span class="attention-top"><b>${esc(displayTitle(s))}</b><em>${info.label}</em></span>
+        <span class="attention-meta">${esc(AGENT[s.agent]?.name || s.agent)} · ${esc(s.project || '未知项目')}</span>
+        <span class="attention-reason">${esc(s.reason || stateInfo(s).text)}</span><span class="attention-advice">${esc(info.advice)} →</span></button>`; }).join('')}
+    </section>`;
   }
 
   renderAgents() {
@@ -269,6 +294,7 @@ export class Hud {
     this.onAction?.('showDetail');
     this.sid = sid;
     this.detail = null;
+    this.detailAt = 0;
     this.errorTarget = target;
     this.errorContext = undefined;
     this.errorFocusPending = !!target;
@@ -304,6 +330,8 @@ export class Hud {
   renderTab() {
     const body = $('drawer-body');
     const keep = body.scrollTop;
+    const active = document.activeElement;
+    const focusedSection = body.contains(active) && active.matches('summary') ? active.parentElement.dataset.section : null;
     const html = this.tab === 'detail' ? this.detailHtml()
       : this.tab === 'report' ? this.reportHtml()
       : this.tab === 'schedule' ? this.scheduleHtml()
@@ -317,6 +345,7 @@ export class Hud {
     this.html.drawer = html;
     body.innerHTML = html;
     body.scrollTop = keep;
+    if (focusedSection) body.querySelector(`details[data-section="${focusedSection}"] > summary`)?.focus({ preventScroll: true });
     if (this.errorFocusPending) {
       const el = body.querySelector('.error-focus');
       if (el) {
@@ -347,6 +376,7 @@ export class Hud {
         this.errorContext = found || null;
       }
       this.detail = d;
+      this.detailAt = Date.now();
     } catch { if (sid !== this.sid || target !== this.errorTarget) return; this.detail = { missing: true }; }
     if (this.tab === 'detail') this.renderTab();
   }
@@ -357,28 +387,33 @@ export class Hud {
     if (d.missing) return '<div class="empty-tip">这个会话已经不在了</div>';
     const now = Date.now();
     const st = STATUS[d.status] || STATUS.idle;
-    const resume = AGENT[d.agent]?.resume ? `cd ${JSON.stringify(d.cwd || '.')} && ${AGENT[d.agent].resume(d.id)}` : '';
     const t = d.today || {};
     let h = `<h3><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${st.color}"></span>${esc(displayTitle(d))}</h3>
       <div class="row">${agentTag(d.agent)}${sessionChip(d)}<span class="hint" style="margin:0">${d.guess ? '状态为推断 · ' : ''}${fmtAgo(d.lastActivity, now)}活跃</span></div>
-      <div class="btns"><button class="btn" data-do="rename">改名</button>${resume ? `<button class="btn" data-do="copy" data-text="${esc(resume)}">复制恢复命令</button>` : ''}<button class="btn" data-do="filter" data-project="${esc(d.project)}">只看这个项目</button></div>
+      <div class="btns"><button class="btn" data-do="rename">改名</button><button class="btn" data-do="filter" data-project="${esc(d.project)}">只看这个项目</button></div>
       ${this.errorContextHtml()}
-      ${this.taskCardHtml(d)}${this.turnSummaryHtml(d)}
-      <div class="kv"><span>项目</span><b>${esc(d.project)}</b><span>目录</span><code>${esc(d.cwd || '—')}</code>
+      ${this.taskCardHtml(d)}${this.turnSummaryHtml(d)}`;
+    let technical = `<div class="kv"><span>项目</span><b>${esc(d.project)}</b><span>目录</span><code>${esc(d.cwd || '—')}</code>
       <span>模型</span><code>${esc(d.model || '—')}</code><span>权限模式</span><code>${esc(d.permissionMode || '—')}</code>
       <span>开始于</span><span style="color:inherit">${d.createdAt ? `${fmtClock(d.createdAt)} · ${fmtAgo(d.createdAt, now)}` : '—'}</span>
       <span>会话 ID</span><code>${esc(d.id)}</code></div>`;
-    if (d.current) h += `<div class="box"><b>正在做</b>：<span style="color:${CAT[d.current.cat]?.color}">■</span> ${esc(d.current.label || d.current.tool)} · 已 ${fmtDur(now - d.current.since)}</div>`;
-    if (d.subagents?.length) h += `<div class="box"><b>子代理 ${d.subagents.length} 个</b>${d.subagents.map((s) => `<br>· ${esc(s.label)} · ${fmtDur(now - s.since)}`).join('')}</div>`;
-    if (d.lastError) h += `<div class="box err" id="error-detail"><b>最近错误 · ${fmtClock(d.lastError.ts)}</b><br>${esc(d.lastError.text || d.lastError.label || '暂无错误详情')}<br>存在执行错误，建议查看错误详情；历史错误不代表当前仍失败。</div>`;
-    if (d.lastPrompt) h += `<h4>最近一次提问</h4><div class="box">${esc(d.lastPrompt)}</div>`;
-    h += `<h4>${this.demo ? '本次演示统计' : '今日 Agent / 项目统计'}</h4><div class="hint">同一 Agent 在此项目的所有会话合计，与本轮摘要分开。</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>轮次</span></div><div><b>${t.tools || 0}</b><span>工具调用</span></div><div><b>${t.errors || 0}</b><span>出错</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
-    if (d.tokens) h += `<div class="hint">本会话累计 tokens：${fmtNum(d.tokens)}</div>`;
+    if (d.current) technical += `<div class="box"><b>工具原始记录</b>：${esc(d.current.tool)} · ${esc(d.current.label || '')} · 已 ${fmtDur(now - d.current.since)}</div>`;
+    if (d.subagents?.length) technical += `<div class="box"><b>子代理 ${d.subagents.length} 个</b>${d.subagents.map((s) => `<br>· ${esc(s.label)} · ${fmtDur(now - s.since)}`).join('')}</div>`;
+    if (d.lastError) technical += `<div class="box err" id="error-detail"><b>最近错误 · ${fmtClock(d.lastError.ts)}</b><br>${esc(d.lastError.text || d.lastError.label || '暂无错误详情')}<br>历史错误不代表当前仍失败。</div>`;
+    if (d.lastPrompt) technical += `<h4>最近一次提问</h4><div class="box">${esc(d.lastPrompt)}</div>`;
+    technical += `<h4>${this.demo ? '本次演示统计' : '今日 Agent / 项目统计'}</h4><div class="hint">同一 Agent 在此项目的所有会话合计，与本轮摘要分开。</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>轮次</span></div><div><b>${t.tools || 0}</b><span>工具调用</span></div><div><b>${t.errors || 0}</b><span>出错</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
+    if (d.tokens) technical += `<div class="hint">本会话累计 tokens：${fmtNum(d.tokens)}</div>`;
     if (d.tools?.length) {
-      h += `<h4>工具耗时</h4><table><tr><th>工具</th><th class="num">次数</th><th class="num">平均</th><th class="num">最长</th><th class="num">出错</th></tr>${d.tools.slice(0, 12).map((x) => `<tr><td>${esc(x.tool)}</td><td class="num">${x.n}</td><td class="num">${fmtDur(x.avg)}</td><td class="num">${fmtDur(x.max)}</td><td class="num">${x.errors || ''}</td></tr>`).join('')}</table>`;
+      technical += `<h4>工具耗时</h4><table><tr><th>工具</th><th class="num">次数</th><th class="num">平均</th><th class="num">最长</th><th class="num">出错</th></tr>${d.tools.slice(0, 12).map((x) => `<tr><td>${esc(x.tool)}</td><td class="num">${x.n}</td><td class="num">${fmtDur(x.avg)}</td><td class="num">${fmtDur(x.max)}</td><td class="num">${x.errors || ''}</td></tr>`).join('')}</table>`;
     }
-    h += `<h4>时间线</h4>${this.eventsHtml([...(d.timeline || [])].reverse(), true)}`;
+    h += this.detailSection('technical', '技术详情', '模型、权限与累计统计', technical);
+    h += this.detailSection('timeline', '事件时间线', `最近 ${d.timeline?.length || 0} 条记录`, this.eventsHtml([...(d.timeline || [])].reverse(), true));
     return h;
+  }
+
+  detailSection(key, title, caption, html) {
+    const open = this.sections?.get(this.sid)?.has(key);
+    return `<details class="detail-section" data-section="${key}" data-detail-sid="${esc(this.sid)}"${open ? ' open' : ''}><summary><b>${esc(title)}</b><span>${esc(caption)}</span></summary><div class="detail-section-body">${html}</div></details>`;
   }
 
   errorContextHtml() {
@@ -391,12 +426,15 @@ export class Hud {
 
   taskCardHtml(d) {
     const info = stateInfo(d);
+    const step = nextStep(d, { demo: this.demo, agentName: AGENT[d.agent]?.name });
+    const resume = step.resume && !this.demo && AGENT[d.agent]?.resume ? `cd ${JSON.stringify(d.cwd || '.')} && ${AGENT[d.agent].resume(d.id)}` : '';
     return `<section class="task-card" aria-label="任务卡片" style="--task-color:${STATUS[d.status]?.color || '#9aa0a6'}">
       <div class="task-heading"><b>任务卡片</b><span>${esc(info.name)}</span></div>
       <div class="task-label">任务目标</div><div class="task-goal">${esc((d.turnSummary ? d.turnSummary.prompt : d.lastPrompt) || d.title || '暂无记录')}</div>
       <div class="task-label">当前动作</div><b class="task-action">${esc(currentAction(d))}</b>
-      ${d.current?.label ? `<div class="task-raw">${esc(d.current.tool)} · ${esc(d.current.label)}</div>` : ''}
-      <p>${esc(info.text)}${d.reason ? `<br>${esc(d.reason)}` : ''}</p><div class="task-advice">${esc(info.advice)}</div>
+      <p>${esc(info.text)}${d.status === 'waiting' || d.status === 'stalled' ? `<br>${esc(d.reason || '')}` : ''}</p>
+      <div class="task-advice"><b>${esc(step.title)}</b><p>${esc(step.text)}</p>${step.note ? `<small>${esc(step.note)}</small>` : ''}
+      ${resume ? `<button class="btn" data-do="copy" data-text="${esc(resume)}">复制恢复命令</button>` : ''}</div>
     </section>`;
   }
 
@@ -406,20 +444,17 @@ export class Hud {
     const outcome = { running: '本轮进行中', unconfirmed: '结束情况未知', ended: '本轮已结束', interrupted: '本轮已中断', exited: '会话退出，未收到本轮结束事件', error: '本轮异常结束' }[r.outcome] || '暂无记录';
     const date = (ts) => ts ? esc(new Date(ts).toLocaleString()) : '暂无记录';
     const confirmation = { required: '有明确等待记录，请查看终端确认', suspected: '疑似需要确认，请检查终端', review: '请核对执行结果；结束事件不代表质量达标', unknown: '暂无明确确认请求记录' }[r.confirmation];
-    return `<section class="turn-summary" aria-label="本轮执行摘要"><h4>本轮执行摘要 <span>仅最近一轮</span></h4>
-      <b class="turn-outcome">${esc(outcome)}</b><div class="hint">${esc(r.prompt || '任务指令暂无记录')}</div>
-      <div class="kv"><span>开始时间</span><b>${date(r.startedAt)}</b><span>结束时间</span><b>${date(r.endedAt)}</b>
-      <span>运行时长</span><b>${r.durationMs == null ? '暂无记录' : fmtDur(r.durationMs)}</b>
-      <span>工具调用</span><b>${r.coverage === 'partial' && !r.toolCalls ? '暂无记录' : `${r.toolCalls} 次${r.coverage === 'partial' ? '（已观测）' : ''}`}</b>
-      <span>工具错误</span><b>${r.coverage === 'partial' && !r.toolErrors ? '暂无记录' : `${r.toolErrors} 次${r.coverage === 'partial' ? '（已观测）' : ''}`}</b>
-      ${r.runtimeErrors ? `<span>运行错误</span><b>${r.runtimeErrors} 次</b>` : ''}
-      <span>是否中断</span><b>${r.interrupted === true ? '是（有中断事件）' : r.interrupted === false ? '未记录中断事件' : '暂无记录'}</b>
-      <span>进一步确认</span><b>${esc(confirmation)}</b></div>
+    const count = (n) => r.coverage === 'partial' && !n ? '暂无记录' : `${n} 次`;
+    const records = `<div class="kv"><span>开始时间</span><b>${date(r.startedAt)}</b><span>结束时间</span><b>${date(r.endedAt)}</b>
+      <span>是否中断</span><b>${r.interrupted === true ? '是（有中断事件）' : r.interrupted === false ? '未记录中断事件' : '暂无记录'}</b><span>进一步确认</span><b>${esc(confirmation)}</b></div>
       ${r.tools?.length ? `<div class="turn-tools">${r.tools.slice(0, 6).map((x) => `<span>${esc(x.tool)} × ${x.count}</span>`).join('')}</div>` : ''}
-      ${r.lastAction ? `<div class="hint">最后动作：${esc(toolAction(r.lastAction))} · ${esc(r.lastAction.label || r.lastAction.tool)}</div>` : ''}
-      ${r.recentTools?.length ? `<ol class="turn-records">${r.recentTools.map((x) => `<li><time>${fmtClock(x.ts)}</time> ${x.sub ? '子代理 · ' : ''}${esc(x.label || x.tool)}</li>`).join('')}</ol>` : ''}
-      <div class="hint">${r.coverage === 'partial' ? '记录不完整，以上为已观测值；缺少边界或工具结果。' : '基于已收到的事件统计，无法确认日志之外的活动。'}${!r.endedAt ? '未收到结束事件，暂不计算时长。' : ''} 工具成功不等于任务成功。</div>
-    </section>`;
+      ${r.recentTools?.length ? `<ol class="turn-records">${r.recentTools.map((x) => `<li><time>${fmtClock(x.ts)}</time> ${x.sub ? '子代理 · ' : ''}${esc(x.label || x.tool)}</li>`).join('')}</ol>` : ''}`;
+    return `<section class="turn-summary" aria-label="本轮执行摘要"><h4>本轮执行摘要 <span>仅最近一轮</span></h4><b class="turn-outcome">${esc(outcome)}</b>
+      <div class="recap-metrics"><div><b>${r.durationMs == null ? '暂无记录' : fmtDur(r.durationMs)}</b><span>运行时长</span></div><div><b>${count(r.toolCalls)}</b><span>工具调用</span></div><div class="${r.toolErrors ? 'has-errors' : ''}"><b>${count(r.toolErrors)}</b><span>工具错误</span></div></div>
+      ${r.runtimeErrors ? `<div class="hint">另有 ${r.runtimeErrors} 次运行错误；时间线仅展示最近记录。</div>` : ''}
+      ${r.lastAction ? `<div class="hint">最后动作：${esc(toolAction(r.lastAction))}</div>` : ''}
+      <div class="hint">${r.coverage === 'partial' ? '记录不完整，数字仅为已观测值。' : '基于已收到的本轮事件。'}${!r.endedAt ? '未收到完整结束记录，暂不计算时长。' : '本轮结束不代表任务质量达标。'}</div>
+      ${this.detailSection('round-records', '本轮记录', '时间与工具明细', records)}</section>`;
   }
 
   // 报表

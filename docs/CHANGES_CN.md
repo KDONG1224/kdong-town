@@ -9,11 +9,11 @@
 | `server/demo.js`（新增） | 复用 Store 的隔离演示，24 秒自动播放与重播取消旧定时器 |
 | `server/index.js` | 本机演示控制入口；原查询/SSE按演示模式隔离；演示写入保护；错误事件按序号查询 |
 | `public/index.html`、`public/js/api.js` | 页面演示入口与状态条；统一 API 数据源、SSE 切换及迟到请求保护 |
-| `public/js/hud.js` | 任务卡片、摘要、演示控制、错误直达；标注统计范围与过期记录降级 |
-| `public/js/task.js`（新增） | 可测试的动作翻译与六种状态解释 |
+| `public/js/hud.js` | 任务卡片、摘要、演示控制、错误直达、关注区与详情折叠；记住会话展开选择 |
+| `public/js/task.js`（新增） | 动作翻译、六种状态解释、关注依据与原工具操作建议 |
 | `public/js/alerts.js` | 统一冷却、去重、错误目标传递；疑似等待只发轻提示 |
 | `public/js/main.js` | 原提醒与演示数据源切换；保留真实街区布局；按面板留出的空间取景 |
-| `public/style.css` | 沿用主题变量的紧凑卡片、摘要与键盘反馈；修复小地图遮挡工具栏 |
+| `public/style.css` | 沿用主题变量的卡片、关注区、紧凑三项摘要、折叠区与键盘反馈；修复小地图遮挡工具栏 |
 | `package.json` | 增加 `test` 与 `demo` 命令，运行依赖不变 |
 | `package-lock.json` | npm 安装补齐根包原有 MIT license 元数据，依赖版本不变 |
 | `scripts/demo.js`（新增） | 启动与页面同源的隔离演示，不再向真实数据源推送事件 |
@@ -22,7 +22,7 @@
 | `README.md` | 新功能、截图、Windows 安装、测试与演示说明 |
 | `docs/PRODUCT_IMPROVEMENT_CN.md`（新增） | 产品设计、取舍、后续评测方案与开源归属 |
 | `docs/TESTING_CN.md`、`docs/BASELINE_MANIFEST.json`（新增） | 实际验证范围、原始文件校验 |
-| `docs/screenshots/*.png`（新增） | 八张隔离模拟数据的真实页面截图 |
+| `docs/screenshots/*.png`（新增） | 十张隔离模拟数据的真实页面截图 |
 
 没有修改 `server/dispatch.js`、`server/codex.js`、`server/claude.js`、`server/hooks.js`、3D 世界 / 角色 / 包裹实现及原始素材。镜头控制方式保留，投影中心随面板开合调整以减少遮挡。`LICENSE`、`THIRD_PARTY_NOTICES.md` 原样保留。
 
