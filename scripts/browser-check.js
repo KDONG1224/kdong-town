@@ -36,6 +36,19 @@ try {
     assert.equal(r.status(), 200);
   };
   const waitText = async (selector, text) => page.waitForFunction(({ selector, text }) => document.querySelector(selector)?.textContent.includes(text), { selector, text });
+  const waitSceneLabel = async (selector, text) => {
+    let previous = null, stable = 0;
+    for (let i = 0; i < 120; i++) {
+      const b = await page.locator(selector).filter({ hasText: text }).boundingBox();
+      const size = page.viewportSize();
+      if (b && b.y > 100 && b.y + b.height < size.height - 150 && b.x > 340 && b.x + b.width < size.width - 20 && previous && Math.abs(previous.x - b.x) + Math.abs(previous.y - b.y) < 0.3) stable++; else stable = 0;
+      if (stable >= 3) return;
+      previous = b;
+      await page.waitForTimeout(250);
+    }
+    throw new Error(`场景名牌未稳定进入视野：${text} ${JSON.stringify(previous)}`);
+  };
+  if (!process.env.AT_CENTRAL_ONLY) {
   const sid = 'demo-flow';
   await send([{ sid, kind: 'turnStart', ts: Date.now() - 120000, prompt: '【模拟】修复示例项目登录异常' }, { sid, kind: 'toolStart', tool: 'Read', toolId: 'read', label: '读 login.js' }]);
   await page.locator(`#sessions [data-sid="${sid}"]`).click();
@@ -184,8 +197,85 @@ try {
   assert.equal(realAfter.today.total.tools, realBefore.today.total.tools);
   assert.equal(realAfter.sessions.some((s) => s.id === restarted.demo.sid), false);
   console.log('浏览器检查：一键演示、重播、刷新保留、真实数据/SSE/报表隔离、安全派单、退出恢复通过');
+  }
+  // 中央面板：不同车间、同项目多会话、两种角色及只读消息。
+  const postScene = async (agent, events) => {
+    const response = await page.request.post(`${base}/api/ingest`, { data: { agent, name: agent === 'codex' ? 'Codex' : 'Claude Code', events } });
+    assert.equal(response.status(), 200);
+  };
+  await postScene('codex', [
+    { sid: 'scene-alpha-old', kind: 'turnStart', ts: Date.now() - 120000, cwd: 'C:\\Demo\\SceneAlpha', prompt: '【模拟】旧版本登录对话' },
+    { sid: 'scene-alpha-old', kind: 'message', role: 'user', text: '【模拟】旧版本的用户指令' },
+    { sid: 'scene-alpha-old', kind: 'message', role: 'assistant', text: '【模拟】旧版本的公开回复' },
+    { sid: 'scene-alpha-old', kind: 'turnEnd', ts: Date.now() - 60000, reason: 'done' },
+    { sid: 'scene-alpha', kind: 'turnStart', cwd: 'C:\\Demo\\SceneAlpha', prompt: '【模拟】当前登录任务' },
+    ...Array.from({ length: 52 }, (_, i) => ({ sid: 'scene-alpha', kind: 'message', role: i % 2 ? 'assistant' : 'user', text: i === 20 ? '【模拟安全测试】<script>window.unwanted = true</script>' : `【模拟】历史消息 ${i}` })),
+    { sid: 'scene-alpha', kind: 'message', role: 'user', text: '【模拟】请修复登录校验，保留空密码用例。\n这是完整用户指令，请不要删除原有测试。' },
+    { sid: 'scene-alpha', kind: 'message', role: 'assistant', channel: 'commentary', text: '【模拟】正在检查登录文件与公开测试结果。' },
+    { sid: 'scene-alpha', kind: 'message', role: 'assistant', channel: 'analysis', text: '不应出现的内部推理' },
+    { sid: 'scene-alpha', kind: 'toolStart', toolId: 'scene-read', tool: 'Read', label: '读 login.js' },
+  ]);
+  await postScene('claude', [
+    { sid: 'scene-beta', kind: 'turnStart', cwd: 'C:\\Demo\\SceneBeta', prompt: '【模拟】整理设计说明' },
+    { sid: 'scene-beta', kind: 'message', role: 'user', text: '【模拟】请整理设计说明，说明与登录车间不同。' },
+    { sid: 'scene-beta', kind: 'message', role: 'assistant', text: '【模拟】正在整理设计说明。' },
+  ]);
+  await page.locator('#sessions [data-sid="scene-alpha"]').waitFor();
+  await page.locator('#sessions .group-head[data-project="SceneAlpha"]').click();
+  const factory = page.locator('.factory-pill').filter({ hasText: 'SceneAlpha' });
+  await factory.waitFor();
+  await waitSceneLabel('.factory-pill', 'SceneAlpha');
+  const factoryRect = await factory.boundingBox();
+  await page.mouse.click(factoryRect.x + factoryRect.width / 2, factoryRect.y + factoryRect.height + 18);
+  await waitText('#inspector-title', 'SceneAlpha');
+  await waitText('#inspector-body', '完整用户指令');
+  assert.equal(await page.locator('#inspector-session option').count(), 2);
+  assert.equal(await page.locator('#inspector-body .chat-message').count(), 40);
+  assert.doesNotMatch(await page.locator('#inspector-body').innerText(), /不应出现的内部推理/);
+  assert.equal(await page.evaluate(() => window.unwanted), undefined);
+  await page.locator('[data-history-older]').click();
+  await waitText('#inspector-body', '历史消息 0');
+  await page.locator('#inspector-body .chat-message').last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(screenshots, 'workshop-conversation.png') });
+  await page.locator('#inspector-session').selectOption('scene-alpha-old');
+  await waitText('#inspector-body', '旧版本的公开回复');
+  await page.locator('#inspector-close').click();
+  await page.locator('#filter button').click();
+  await page.locator('#sessions .group-head[data-project="SceneBeta"]').click();
+  await page.locator('.factory-pill').filter({ hasText: 'SceneBeta' }).click();
+  await waitText('#inspector-body', '与登录车间不同');
+  assert.doesNotMatch(await page.locator('#inspector-body').innerText(), /旧版本的公开回复/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#inspector').hidden);
+  await page.locator('#filter button').click();
+  await page.locator('#agent-cards [data-agent="codex"]').click();
+  await waitSceneLabel('.agent-pill', 'Codex');
+  const codexActor = page.locator('.agent-pill').filter({ hasText: 'Codex' });
+  const actorRect = await codexActor.boundingBox();
+  await page.mouse.click(actorRect.x + actorRect.width / 2, actorRect.y + actorRect.height + 28);
+  await waitText('#inspector-title', '当前任务与指令');
+  await waitText('#inspector-body', '完整用户指令');
+  assert.doesNotMatch(await page.locator('#inspector-session').innerText(), /旧版本登录对话/);
+  await page.screenshot({ path: path.join(screenshots, 'agent-current-task.png') });
+  await page.locator('#inspector-close').click();
+  await page.locator('#agent-cards [data-agent="claude"]').click();
+  await waitSceneLabel('.agent-pill', 'Claude Code');
+  await page.locator('.agent-pill').filter({ hasText: 'Claude Code' }).click();
+  await waitText('#inspector-body', '请整理设计说明');
+  await postScene('claude', [{ sid: 'scene-beta', kind: 'turnEnd', reason: 'done' }]);
+  await waitText('#inspector-body', '暂未记录正在执行的任务');
+  await page.locator('[data-history-session="scene-beta"]').click();
+  await waitText('#inspector-title', '历史对话');
+  for (const [width, height] of [[1366, 768], [1024, 768], [800, 700]]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await page.locator('#inspector').boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
+    assert.equal(await page.locator('#inspector-body').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true);
+  }
+  await page.locator('#inspector-close').click();
+  console.log('浏览器检查：车间实体点击、不同项目/会话历史、分页、Codex 实体点击、Claude 角色点击、结束降级、纯文本安全与中央面板尺寸通过');
   assert.deepEqual(errors, []); assert.deepEqual(failed, []);
-  console.log('浏览器回归通过：动作切换、真假等待、通知点击/去重、复盘、无结束事件/退出/中断、报表、派单表单、回放、昼夜、3 种桌面分辨率；浏览器异常 0。');
+  console.log(process.env.AT_CENTRAL_ONLY ? '中央面板专项回归通过；浏览器异常 0。' : '完整浏览器回归通过：任务与提醒、复盘、演示隔离、报表、派单、回放、昼夜、车间对话、角色任务与桌面尺寸；浏览器异常 0。');
 } finally {
   await browser?.close(); server.kill(); await stopped;
   await fs.rm(temp, { recursive: true, force: true });

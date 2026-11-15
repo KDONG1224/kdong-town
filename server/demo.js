@@ -45,6 +45,8 @@ export class Demo {
     };
     step(0, '阅读项目文件', [
       { kind: 'turnStart', prompt: '【模拟】修复登录校验并检查测试结果' },
+      { kind: 'message', role: 'user', text: '【模拟】请修复登录页的空密码校验，并运行测试检查结果。' },
+      { kind: 'message', role: 'assistant', channel: 'commentary', text: '【模拟】我会先阅读登录逻辑，定位校验入口，再检查相关测试。' },
       { kind: 'toolStart', toolId: toolId('read'), tool: 'Read', cat: 'read', label: '读 login.js' },
     ]);
     step(3000, '修改登录代码', [
@@ -52,11 +54,13 @@ export class Demo {
       { kind: 'toolStart', toolId: toolId('edit'), tool: 'Edit', cat: 'edit', label: '改 login.js' },
     ]);
     step(6000, '运行测试命令', [
+      { kind: 'message', role: 'assistant', channel: 'commentary', text: '【模拟】已修改校验逻辑，正在运行测试。' },
       { kind: 'toolEnd', toolId: toolId('edit') },
       { kind: 'toolStart', toolId: toolId('test'), tool: 'Bash', cat: 'bash', label: '执行 npm test' },
     ]);
     step(9000, '已确认等待：查看任务卡片中的建议', [{ kind: 'wait', reason: '【模拟】请确认测试环境；演示将自动继续' }]);
     step(13000, '发现工具错误：可点击红色提醒定位', [
+      { kind: 'message', role: 'assistant', channel: 'commentary', text: '【模拟】测试发现空密码没有被拦截，我将补充这一分支后再次验证。' },
       { kind: 'resume' },
       { kind: 'toolEnd', toolId: toolId('test'), isError: true, errorText: '【模拟】登录断言失败：空密码没有被拦截' },
     ]);
@@ -66,6 +70,7 @@ export class Demo {
       { kind: 'toolStart', toolId: toolId('retest'), tool: 'Bash', cat: 'bash', label: '执行 npm test' },
     ]);
     step(24000, '演示结束：查看摘要并核对执行结果', [
+      { kind: 'message', role: 'assistant', text: '【模拟】已补充空密码校验并再次运行测试。请核对实现与测试记录；本轮结束不等于业务目标自动达标。' },
       { kind: 'toolEnd', toolId: toolId('retest') }, { kind: 'turnEnd', reason: 'done' },
     ], true);
     return this.snapshot();

@@ -6,6 +6,7 @@ import { World, loadTown, releaseTextures } from './world.js';
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
+import { Inspector } from './inspector.js';
 import { alerts, AlertCooldown } from './alerts.js';
 import { stateInfo } from './task.js';
 import { connect, getJSON, postJSON, setApiMode } from './api.js';
@@ -83,7 +84,13 @@ function ensureAgent(id) {
   if (!AGENT[id]) setAgents([{ id }]);
   world.addDistrict(id, AGENT[id], placeDistrict(id));
   actors[id] = new AgentActor(world, id);
-  actors[id].onClick = (agent) => hud.setFilter({ agent });
+  actors[id].onClick = (agent) => inspector.openAgent(agent);
+  actors[id].nameEl.tabIndex = 0;
+  actors[id].nameEl.setAttribute('role', 'button');
+  actors[id].nameEl.setAttribute('aria-label', `查看 ${AGENT[id].name} 当前任务与指令`);
+  actors[id].nameEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspector.openAgent(id); }
+  });
 }
 const toWorld = (v, D) => new THREE.Vector3().copy(v).add(D.group.position);
 const factoryPos = (D, i) => D.factories[i].group.getWorldPosition(new THREE.Vector3());
@@ -116,6 +123,7 @@ const hud = new Hud({
     }
   },
 });
+const inspector = new Inspector({ onOpen: () => { onAction('showDetail'); stopTour(); hud.closeDrawer(); } });
 hud.showSleep = prefs.showSleep;
 document.getElementById('show-sleep').checked = prefs.showSleep;
 
@@ -124,7 +132,14 @@ labels.domElement.addEventListener('click', (e) => {
   if (lod) return flyTo(lod.group.position, 75);
   const pill = e.target.closest('.factory-pill');
   const name = world.districts[pill?.dataset.agent]?.slots[pill.dataset.slot];
-  if (name) hud.setFilter({ project: name });
+  if (pill) inspector.openWorkshop(pill.dataset.agent, name || null);
+});
+labels.domElement.addEventListener('keydown', (e) => {
+  const pill = e.target.closest('.factory-pill');
+  if (pill && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    inspector.openWorkshop(pill.dataset.agent, world.districts[pill.dataset.agent]?.slots[pill.dataset.slot] || null);
+  }
 });
 
 // ---------- 实时数据 ----------
@@ -142,6 +157,7 @@ function notifySession(message) {
 function onState(s) {
   const newDemoRun = s.mode === 'demo' && currentRun !== s.demo.run;
   if (newDemoRun) {
+    inspector.close();
     currentRun = s.demo.run;
     hud.resetView();
     parcels.clear(); parcels.seeded = false;
@@ -149,6 +165,7 @@ function onState(s) {
     alerts.cooldown = new AlertCooldown();
   }
   snap = s;
+  inspector.setState(s);
   hud.setDemo(s.demo || null, modeBusy);
   setAgents(s.agents);
   // 被移除的 agent：街区、角色、包裹一起收走
@@ -185,7 +202,12 @@ function onState(s) {
     D.activeSlots.clear();
     for (let i = 0; i < slots.length; i++) {
       const list = byProject.get(slots[i]);
-      if (!list) { D.setFactory(i, null); continue; }
+      if (!list) {
+        D.setFactory(i, null);
+        D.factories[i].el.tabIndex = -1;
+        D.factories[i].el.setAttribute('aria-label', '空闲车间，暂无项目对话');
+        continue;
+      }
       const st = list.reduce((a, x) => (RANK[x.status] < RANK[a] ? x.status : a), 'sleep');
       const active = list.some((x) => ['working', 'waiting', 'stalled'].includes(x.status));
       if (active) D.activeSlots.add(i);
@@ -197,6 +219,9 @@ function onState(s) {
         active,
         title: `${slots[i]} · ${list.length} 个会话 · ${STATUS[st].text}`,
       });
+      D.factories[i].el.tabIndex = 0;
+      D.factories[i].el.setAttribute('role', 'button');
+      D.factories[i].el.setAttribute('aria-label', `查看 ${slots[i]} 历史对话`);
     }
     const list = s.sessions.filter((x) => x.agent === a);
     actors[a].setSessions(list);
@@ -251,6 +276,7 @@ async function switchMode(toDemo, action = 'start') {
   try {
     const initial = toDemo ? await postJSON('/api/demo', { action }) : await getJSON('/api/state', { demo: false });
     stream?.close();
+    inspector.close();
     stopReplay(); stopTour();
     parcels.clear(); parcels.seeded = false;
     setApiMode(toDemo);
@@ -512,7 +538,7 @@ function describe(p) {
     const name = world.districts[p.agent].slots[p.slot];
     if (!name) return '<b>空闲车间</b><span>有新项目开工时会在这里亮灯</span>';
     const list = snap.sessions.filter((s) => s.agent === p.agent && s.project === name && (prefs.showSleep || s.status !== 'sleep'));
-    return `<b>${esc(name)}</b>${list.slice(0, 5).map((s) => `<span style="color:${STATUS[s.status].color}">● </span><span>${esc(displayTitle(s))} · ${STATUS[s.status].text}</span>`).join('<br>')}<span>点击只看这个项目</span>`;
+    return `<b>${esc(name)}</b>${list.slice(0, 5).map((s) => `<span style="color:${STATUS[s.status].color}">● </span><span>${esc(displayTitle(s))} · ${STATUS[s.status].text}</span>`).join('<br>')}<span>点击查看历史对话</span>`;
   }
   if (p.kind === 'agent') {
     const list = snap.sessions.filter((s) => s.agent === p.agent && ['working', 'waiting', 'stalled'].includes(s.status));
@@ -563,8 +589,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const p = pick(e.clientX, e.clientY);
   if (!p) return;
   const name = p.kind === 'factory' && world.districts[p.agent].slots[p.slot];
-  if (name) hud.setFilter({ project: name });
-  else if (p.kind === 'agent') hud.setFilter({ agent: p.agent });
+  if (p.kind === 'factory') inspector.openWorkshop(p.agent, name || null);
+  else if (p.kind === 'agent') inspector.openAgent(p.agent);
   else if (p.kind === 'parcel') hud.openDetail(p.sid);
   else if (p.kind === 'hub') hud.openTab('events');
   else if (p.kind === 'district' && world.districts[p.agent].lod.visible) flyTo(world.districts[p.agent].group.position, 75);

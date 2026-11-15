@@ -30,6 +30,7 @@ test('独立 HTTP 服务：空数据、ingest、SSE、摘要、报表、回放�
   const post = (p, body, headers = {}) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   assert.deepEqual((await get('/api/state')).sessions, []);
   assert.equal((await fetch(base + '/api/session/missing')).status, 404);
+  assert.equal((await fetch(base + '/api/session/missing/messages')).status, 404);
   const ac = new AbortController();
   const stream = await fetch(base + '/api/stream', { signal: ac.signal });
   const reader = stream.body.getReader();
@@ -64,6 +65,10 @@ test('独立 HTTP 服务：空数据、ingest、SSE、摘要、报表、回放�
   assert.equal((await post('/api/demo', { action: 'start' }, { Origin: 'https://outside.example' })).status, 403);
   const demo = await (await post('/api/demo', { action: 'start' })).json();
   assert.equal(demo.mode, 'demo'); assert.equal(demo.sessions.length, 1);
+  const chat = await get(`/api/session/${demo.demo.sid}/messages?mode=demo`);
+  assert.equal(chat.messages.length, 2); assert.match(chat.latestInstruction.text, /模拟/);
+  assert.equal((await fetch(`${base}/api/session/${demo.demo.sid}/messages`)).status, 404);
+  assert.equal((await get('/api/session/http-demo/messages')).available, false);
   assert.equal((await get('/api/state')).sessions[0].id, 'http-demo');
   assert.equal((await get('/api/state?mode=demo')).sessions[0].id, demo.demo.sid);
   assert.equal((await fetch(base + '/api/session/http-demo?mode=demo')).status, 404);

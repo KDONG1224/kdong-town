@@ -12,6 +12,7 @@ import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.
 import { getWeather } from './weather.js';
 import { dispatch, listJobs } from './dispatch.js';
 import { Demo } from './demo.js';
+import { ConversationReader } from './conversation.js';
 
 const PORT = +(process.env.PORT || 4317);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,6 +25,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 const store = new Store();
 const demo = new Demo();
+const conversations = new ConversationReader();
 const tailer = new Tailer();
 // 日志适配器：每个都实现 poll()，新增一种 agent 日志就在这里加一个
 const sources = [new ClaudeSource(store, tailer), new CodexSource(store, tailer)];
@@ -132,6 +134,14 @@ const server = http.createServer(async (req, res) => {
       let events = activeStore.events(+url.searchParams.get('since') || 0, url.searchParams.get('sid') || undefined);
       if (url.searchParams.has('seq')) events = events.filter((e) => e.seq === +url.searchParams.get('seq'));
       return json(res, events);
+    }
+    const messagesPath = p.match(/^\/api\/session\/([^/]+)\/messages$/);
+    if (messagesPath) {
+      const session = activeStore.sessions.get(decodeURIComponent(messagesPath[1]));
+      if (!session) return json(res, { error: 'not found' }, 404);
+      const limit = Math.max(1, Math.min(80, Math.floor(+url.searchParams.get('limit') || 40)));
+      const before = Math.max(0, Math.floor(+url.searchParams.get('before') || 0));
+      return json(res, await conversations.read(session, { limit, before }));
     }
     if (p.startsWith('/api/session/')) {
       const d = activeStore.sessionDetail(decodeURIComponent(p.slice(13)));

@@ -2,8 +2,8 @@
 import { toolLabel, toolCategory, clip } from './util.js';
 
 export const AGENT_ID = /^[a-z0-9][a-z0-9_.-]{0,31}$/;
-const KINDS = new Set(['meta', 'turnStart', 'toolStart', 'toolEnd', 'tokens', 'turnEnd', 'wait', 'resume', 'compact', 'sessionEnd', 'error']);
-const FIELDS = ['cwd', 'title', 'model', 'prompt', 'permissionMode', 'tool', 'toolId', 'cat', 'label', 'isError', 'errorText', 'input', 'output', 'cacheRead', 'cacheWrite', 'reason', 'text', 'sub'];
+const KINDS = new Set(['meta', 'turnStart', 'toolStart', 'toolEnd', 'tokens', 'turnEnd', 'wait', 'resume', 'compact', 'sessionEnd', 'error', 'message']);
+const FIELDS = ['cwd', 'title', 'model', 'prompt', 'permissionMode', 'tool', 'toolId', 'cat', 'label', 'isError', 'errorText', 'input', 'output', 'cacheRead', 'cacheWrite', 'reason', 'text', 'sub', 'role', 'channel', 'messageId'];
 
 /**
  * 有日志适配器的 agent（Claude Code / Codex）：hooks 只补日志里拿不准的“状态”，工具与 token 以日志为准，避免算两次。

@@ -1,5 +1,6 @@
 import { localDate, localMinute, projectName, clip, ASK_TOOLS, LONG_TOOLS } from './util.js';
 import { TurnRecord } from './turn.js';
+import { MessageBuffer } from './conversation.js';
 
 const RING_MS = 24 * 3600e3;
 const RING_MAX = 30000;
@@ -80,13 +81,19 @@ export class Store {
     if (ev.cwd && !s.cwd) s.cwd = ev.cwd;
     if (!s.createdAt) s.createdAt = ts;
     const project = projectName(s.cwd);
-    const activity = ev.kind !== 'meta';
+    const activity = ev.kind !== 'meta' && ev.kind !== 'message';
     if (activity && ts > s.lastActivity) s.lastActivity = ts;
     const b = activity ? this.bucket(ts, s.agent, project) : null;
     if (b) b.minutes.add(localMinute(ts));
     let out = null; // 进入环形缓冲 / 推送给前端的事件
 
     switch (ev.kind) {
+      case 'message':
+        if (['user', 'assistant'].includes(ev.role) && ev.channel !== 'analysis') {
+          s.messages ||= new MessageBuffer();
+          s.messages.append({ role: ev.role, text: ev.text, ts, source: 'ingest', sourceId: ev.messageId, kind: ev.channel === 'commentary' ? 'commentary' : 'message' });
+        }
+        break;
       case 'meta':
         if (ev.title) s.title = clip(ev.title, 60);
         if (ev.model) s.model = ev.model;

@@ -76,10 +76,22 @@ npm run hooks:install    # 卸载：npm run hooks:uninstall
 - **一键演示**：会话面板点击“体验演示”，约 24 秒自动播放完整流程；可重新演示或退出。演示的场景、会话、统计、报表、事件流均与真实会话隔离，不执行真实命令。
 - **待关注会话**：左侧顶部集中展示明确等待和长时间无活动，直接显示原因与建议；疑似等待和仍在工作的报错会话保留在普通列表，不自动成为人工待办。筛选后关注区与列表使用相同范围。
 - **简洁详情**：默认显示任务、动作、下一步建议与时长/调用/工具错误三个关键数字。“本轮记录”“技术详情”“事件时间线”按需展开，展开状态按会话记住，实时更新不会将其收起。
+- **车间历史对话**：点击车间建筑或名牌，在屏幕中央阅读该项目的用户消息与助手公开回复；同项目多个会话可切换，可加载更早消息。
+- **角色当前任务**：点击 Codex / Claude 角色或名牌，在屏幕中央查看正在处理的任务、用户指令、当前动作和最近公开进展；没有活动任务时明确显示空状态，不将旧任务当作正在思考。
 
 ![简洁任务详情（全部为模拟数据）](docs/screenshots/compact-detail.png)
 
-更多截图：[待关注会话](docs/screenshots/attention-overview.png) · [一键演示](docs/screenshots/demo-mode.png) · [错误定位](docs/screenshots/error-location.png) · [演示复盘](docs/screenshots/demo-recap.png) · [工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
+更多截图：[车间对话](docs/screenshots/workshop-conversation.png) · [角色当前任务](docs/screenshots/agent-current-task.png) · [待关注会话](docs/screenshots/attention-overview.png) · [一键演示](docs/screenshots/demo-mode.png) · [错误定位](docs/screenshots/error-location.png) · [演示复盘](docs/screenshots/demo-recap.png) · [工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
+
+### 车间与角色的中央面板
+
+车间仍对应一个项目，因此其会话选择框展示当前快照发现的该 Agent / 项目会话（快照覆盖最近 7 天活跃会话）。历史消息来自已登记的 Codex / Claude 本机 JSONL 日志，首次打开时读取，随后只读取追加内容；不让浏览器指定任意文件路径。自定义接入也可使用 `kind: "message"`、`role: "user" | "assistant"`、`text` 发送公开对话，演示使用独立内存消息。
+
+中央面板可按 `Esc` 或右上角关闭，背景场景仍可点击切换；打开时关闭右侧详情抽屉，避免两个阅读面板同时占用画面。角色只列出 Working / Waiting / Stalled 会话，可在并行任务间选择；Idle / Done / Sleep 不会被展示成当前思考任务。
+
+只显示用户正文和助手公开回复/进展，不展示系统/开发者指令、工具输出、Codex reasoning / analysis 或 Claude thinking。不存在的对话不会由工具时间线补造。正文按纯文本显示，保留换行，不执行 HTML。读取失败、正文缺失或过长时都有提示。内存缓存最多 6 个日志，每个保留最近 800 条、最多约 400 万字符；单条消息最多 64,000 字符，截断会标注。此功能不是永久聊天归档；原日志被清理后无法恢复。
+
+新增只读接口：`GET /api/session/:id/messages?limit=40&before=<消息序号>`，`limit` 上限 80。演示继续使用 `mode=demo` 隔离。角色面板优先展示完整的最新用户消息；只有旧摘要可用时明确标注“仅日志摘要”。
 
 ### Windows 安装与运行（PowerShell）
 

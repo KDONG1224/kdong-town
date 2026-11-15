@@ -79,6 +79,12 @@
   </div>
 
   <div class="tank-hint" id="tank-hint">鱼缸模式 · 按 Esc 或双击退出</div>
+  <section class="center-inspector card" id="inspector" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
+    <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="关闭中央面板">×</button></header>
+    <p class="inspector-description" id="inspector-description"></p>
+    <div class="inspector-picker"><label for="inspector-session">会话</label><select id="inspector-session"></select><span id="inspector-count"></span></div>
+    <div class="inspector-body" id="inspector-body"></div>
+  </section>
   <div class="tooltip" id="tooltip" hidden></div>
 
   <script type="module" src="/js/main.js"></script>
