@@ -7,6 +7,7 @@ import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
 import { alerts } from './alerts.js';
+import { stateInfo } from './task.js';
 import { connect, getJSON } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
@@ -126,6 +127,10 @@ labels.domElement.addEventListener('click', (e) => {
 let prev = new Map();
 let first = true;
 
+function notifySession(message) {
+  return alerts.send(message, { toast: (m) => hud.toast(m), open: (sid) => hud.openDetail(sid) });
+}
+
 function onState(s) {
   snap = s;
   setAgents(s.agents);
@@ -187,25 +192,23 @@ function onState(s) {
   kick();
 
   // 状态变化提醒（首个快照只记基线）
-  const next = new Map(s.sessions.map((x) => [x.id, x.status]));
+  const next = new Map(s.sessions.map((x) => [x.id, { status: x.status, guess: x.guess }]));
   if (!first) {
     for (const x of s.sessions) {
       const was = prev.get(x.id);
-      if (was === x.status || was == null) continue;
+      if (was?.status === x.status && (x.status !== 'waiting' || was.guess === x.guess)) continue;
       const name = displayTitle(x);
       const who = AGENT[x.agent]?.name || x.agent;
       if (x.status === 'waiting') {
-        hud.toast({ kind: 'wait', title: `${who} 等你处理`, body: `${name} · ${x.reason || '切回终端看看'}`, sid: x.id });
-        alerts.play('wait');
-        alerts.push(`${who} 等你处理`, `${x.project} · ${name}`, `wait:${x.id}`);
-      } else if (x.status === 'done' && (was === 'working' || was === 'stalled')) {
-        const dur = x.lastTurnEndAt && x.turnStartedAt ? ` · 用时 ${fmtDur(x.lastTurnEndAt - x.turnStartedAt)}` : '';
-        hud.toast({ kind: 'done', title: `${who} 干完了`, body: `${name}${dur}`, sid: x.id });
-        alerts.play('done');
-        alerts.push(`${who} 干完了`, `${x.project} · ${name}`, `done:${x.id}`);
-        actors[x.agent]?.celebrate();
+        const info = stateInfo(x);
+        notifySession({ kind: 'wait', title: `${who} · ${x.guess ? '疑似等待' : '已确认等待'}`, body: `${name} · ${x.reason || info.text} · ${info.advice}`, sid: x.id, guess: x.guess });
+      } else if (x.status === 'done' && ['working', 'stalled', 'waiting'].includes(was?.status)) {
+        const interrupted = x.lastTurnEndReason === 'interrupted';
+        const abnormal = x.lastTurnEndReason && x.lastTurnEndReason !== 'done';
+        notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${interrupted ? '本轮已中断' : abnormal ? '本轮异常结束' : '本轮已结束'}`, body: `${name} · 可查看执行摘要并确认结果`, sid: x.id });
+        if (!abnormal) actors[x.agent]?.celebrate();
       } else if (x.status === 'stalled') {
-        hud.toast({ kind: 'stalled', title: '需留意', body: `${name} 很久没动静了，可能卡住`, sid: x.id });
+        notifySession({ kind: 'stalled', title: '长时间无活动', body: `${name} · 建议检查执行日志，不代表一定出错`, sid: x.id });
       }
     }
   }
@@ -215,7 +218,7 @@ function onState(s) {
 
 function onEvent(ev) {
   hud.pushEvent(ev);
-  if (ev.kind === 'toolEnd' && ev.isError) alerts.play('error');
+  if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '存在运行错误' : '存在工具错误', body: `${ev.errorText || ev.label || ev.tool} · 建议查看错误详情`, sid: ev.sid });
   if (!replay) parcels.onEvent(ev);
   kick();
 }
@@ -387,6 +390,7 @@ document.getElementById('replay').addEventListener('click', (e) => {
 // ---------- 工具栏 ----------
 async function onAction(act, value) {
   switch (act) {
+    case 'showDetail': prefs.panel = true; if (document.body.classList.contains('tank')) setTank(false); break;
     case 'home': stopTour(); home(); break;
     case 'rotL': orbit(-45); break;
     case 'rotR': orbit(45); break;
@@ -403,7 +407,7 @@ async function onAction(act, value) {
       break;
     case 'notify':
       prefs.notify = !prefs.notify && (await alerts.requestNotify());
-      if (!prefs.notify && Notification?.permission === 'denied') hud.toast({ kind: 'info', title: '通知被浏览器拦截了', body: '在地址栏左侧的网站设置里允许通知' });
+      if (!prefs.notify && typeof Notification !== 'undefined' && Notification.permission === 'denied') hud.toast({ kind: 'info', title: '通知被浏览器拦截了', body: '在地址栏左侧的网站设置里允许通知' });
       break;
     case 'replay': replay ? stopReplay() : startReplay(); break;
     case 'panel': prefs.panel = !(prefs.panel ?? true); break;

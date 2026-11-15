@@ -66,6 +66,71 @@ npm run hooks:install    # 卸载：npm run hooks:uninstall
 - **回放**：以 10 / 30 / 60 倍速重放最近 1 小时。
 - **镜头**：左键平移、右键旋转、滚轮朝光标缩放。另有全景、巡游、鱼缸模式（隐藏面板缓慢旋转，适合挂在副屏上）。
 
+## 本地增量版：任务理解、提醒与复盘
+
+此版本基于上述开源项目的完整源码进行轻量迭代，保留原 3D 场景和技术栈。
+
+- **任务卡片**：在会话详情中显示本轮目标、当前动作、状态解释和操作建议。测试动作只在有明确命令证据时展示，不提供推测的完成百分比。
+- **提醒证据**：区分“已确认等待”“疑似等待”和“长时间无活动”；站内提示、声音和系统通知共用 60 秒冷却。点击提醒直达会话；声音和系统通知继续默认关闭。
+- **本轮执行摘要**：记录最近一轮的时间、工具调用与错误、结束/中断信息和最后动作；数据缺失时显示“暂无记录”或“已观测”。本轮结束不等于任务成功，摘要不包含会话累计 Token。
+
+![本轮执行摘要（全部为模拟数据）](docs/screenshots/task-summary.png)
+
+更多截图：[工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
+
+### Windows 安装与运行（PowerShell）
+
+安装 Node.js 20+（自带 npm），将完整源码解压到本机目录，然后执行：
+
+```powershell
+cd 'D:\agent town\agent-town-main'
+node --version
+npm --version
+npm install
+npm start
+```
+
+打开 [http://localhost:4317](http://localhost:4317)。`Ctrl+C` 停止服务；修改 JavaScript 后重启服务并刷新页面。若 PowerShell 提示脚本执行策略不允许运行 npm.ps1，可使用 `npm.cmd install` / `npm.cmd start`。
+
+修改端口采用 PowerShell 语法（需要在启动前设置）：
+
+```powershell
+$env:PORT = '4320'
+npm start
+```
+
+此时访问 `http://localhost:4320`。服务仍只监听 `127.0.0.1`，Host / Origin 检查及派单目录限制均保留。端口被占用时可更换端口或先停止先前启动的服务。
+
+Windows 的日志目录默认是 `%USERPROFILE%\.codex\sessions` 和 `%USERPROFILE%\.claude\projects`。无日志时页面显示空状态；可在另一个 PowerShell 窗口运行演示：
+
+```powershell
+cd 'D:\agent town\agent-town-main'
+npm run demo
+```
+
+演示只用 `/api/ingest` 发送标有“【模拟】”的事件，**不会执行真实命令或启动 Agent**。约 9 秒演示读文件、修改、测试、明确等待与结束，随后生成疑似等待、无活动、中断和退出示例。点击“演示 Agent”筛选；退出示例需勾选“显示休眠”。自定义端口时，也要在演示窗口设置相同的 `$env:PORT`。模拟数据仅在内存中，重启服务即清除。
+
+原有派单功能需要 Claude Code / Codex CLI 已安装、可从服务进程的 PATH 找到，且项目目录已在会话日志中出现。派单会启动真实 Agent；演示脚本和测试不启动真实 Agent。原有定时任务读取 crontab / launchd，Windows 没有这些来源时显示空列表，不会读取 Windows 任务计划程序。可选 hooks 安装会更改用户配置，建议确认 CLI 的 hook 格式兼容后再使用；无需安装 hooks 也可读取日志。
+
+### 验证与开发对照
+
+```powershell
+npm test
+git diff original-upload HEAD --stat
+git diff original-upload HEAD
+```
+
+`npm test` 使用 Node 内置测试能力，无需新增依赖。可选浏览器回归使用 Windows Edge：
+
+```powershell
+npm install --no-save --package-lock=false playwright
+node scripts/browser-check.js
+```
+
+浏览器脚本会在 `4318` 启动隔离测试服务，以临时用户目录隔离真实日志，并更新 `docs/screenshots/`。需要 4318 空闲；非 Windows 环境需另行准备 Playwright 的 Chromium。它不改变运行时依赖。
+
+完整设计、指标方案与开源归属见 [产品迭代说明](docs/PRODUCT_IMPROVEMENT_CN.md)；验证范围与限制见 [测试记录](docs/TESTING_CN.md)；文件修改清单见 [修改说明](docs/CHANGES_CN.md)。工作目录保留 `original-upload` 标签和开发分支；分发源码 ZIP 不包含 `.git`，可结合单独交付的 Git bundle 或 patch 查看历史。
+
 ## 接入其他 agent
 
 在工具栏「agent」里添加之后，街区就开好了；也可以跳过这一步，第一次推事件时自动开街区。任何能发 HTTP 请求的程序，都可以把事件推到 `POST /api/ingest`（只接受本机请求）。agent 名用小写字母、数字和 `_.-`：

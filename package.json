@@ -21,6 +21,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
+    "test": "node --test",
+    "demo": "node scripts/demo.js",
     "hooks:install": "node scripts/install-hooks.js",
     "hooks:uninstall": "node scripts/install-hooks.js --uninstall",
     "assets": "/Applications/Blender.app/Contents/MacOS/Blender -b -P tools/bake_town.py -- public/assets"

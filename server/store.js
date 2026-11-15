@@ -1,4 +1,5 @@
 import { localDate, localMinute, projectName, clip, ASK_TOOLS, LONG_TOOLS } from './util.js';
+import { TurnRecord } from './turn.js';
 
 const RING_MS = 24 * 3600e3;
 const RING_MAX = 30000;
@@ -34,7 +35,7 @@ export class Store {
         turnActive: false, turnStartedAt: 0, lastTurnEndAt: 0, lastTurnEndReason: '',
         pending: new Map(), toolStats: new Map(), lastError: null,
         hookWait: null, softWait: null, ended: false, file: '',
-        tokens: 0, today: null,
+        tokens: 0, today: null, turn: null,
       };
       this.sessions.set(id, s);
     }
@@ -64,6 +65,18 @@ export class Store {
     if (!this.agents.has(ev.agent)) this.agent(ev.agent);
     const s = this.session(ev.sid, ev.agent);
     const ts = ev.ts || Date.now();
+    // 日志 / hooks 重复交付的同一工具事件只计一次。
+    if (ev.kind === 'toolStart' && (s.pending.has(ev.toolId) || s.turn?.calls.get(ev.toolId)?.started)) return;
+    if (ev.kind === 'toolEnd' && s.turn?.calls.get(ev.toolId)?.ended) return;
+    const pending = s.pending.get(ev.toolId);
+    if (ev.kind === 'turnStart') {
+      if (s.turnActive && s.turn?.startedAt === ts) return;
+      s.turn = new TurnRecord(ts, ev.prompt, true);
+      for (const [id, p] of s.pending) if (!p.sub) s.pending.delete(id);
+    } else if (['toolStart', 'toolEnd', 'wait', 'error', 'turnEnd', 'sessionEnd'].includes(ev.kind) &&
+      (!s.turn || (s.turn.endedAt && ev.kind === 'toolStart' && !ev.sub && ts > s.turn.endedAt))) {
+      s.turn = new TurnRecord(ts, '', false);
+    }
     if (ev.cwd && !s.cwd) s.cwd = ev.cwd;
     if (!s.createdAt) s.createdAt = ts;
     const project = projectName(s.cwd);
@@ -81,6 +94,7 @@ export class Store {
         if (ev.cwd) s.cwd = ev.cwd;
         if (ev.file) s.file = ev.file;
         if (ev.prompt) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
+        if (ev.prompt && s.turnActive && s.turn && !s.turn.prompt) s.turn.prompt = clip(ev.prompt, 140);
         break;
       case 'turnStart':
         s.turnActive = true; s.turnStartedAt = ts; s.ended = false;
@@ -90,7 +104,7 @@ export class Store {
         out = { kind: 'turnStart', prompt: clip(ev.prompt, 60) };
         break;
       case 'toolStart': {
-        s.pending.set(ev.toolId, { tool: ev.tool, cat: ev.cat, label: ev.label, ts, sub: !!ev.sub });
+        s.pending.set(ev.toolId, { tool: ev.tool, cat: ev.cat, label: ev.label, ts, sub: !!ev.sub, turnKey: s.turn?.key });
         s.softWait = null;
         if (!ev.sub && !s.turnActive) { s.turnActive = true; s.turnStartedAt = ts; }
         b.tools++; b.cats[ev.cat] = (b.cats[ev.cat] || 0) + 1;
@@ -125,7 +139,7 @@ export class Store {
         break;
       }
       case 'turnEnd':
-        if (!s.turnActive && ev.reason !== 'interrupted') break;
+        if (!s.turnActive && s.turn?.endedAt) break;
         s.turnActive = false; s.lastTurnEndAt = ts; s.lastTurnEndReason = ev.reason || 'done';
         for (const [k, p] of s.pending) if (!p.sub || ev.reason !== 'done') s.pending.delete(k);
         s.hookWait = null; s.softWait = null;
@@ -135,7 +149,7 @@ export class Store {
       case 'wait':
         if (ev.source === 'hook') s.hookWait = { reason: ev.reason, ts, toolId: ev.toolId };
         else s.softWait = { reason: ev.reason, ts };
-        out = { kind: 'wait', reason: ev.reason };
+        out = { kind: 'wait', reason: ev.reason, guess: false };
         break;
       case 'resume':
         s.hookWait = null; s.softWait = null;
@@ -145,6 +159,7 @@ export class Store {
         break;
       case 'sessionEnd':
         s.ended = true; s.turnActive = false; s.pending.clear();
+        s.hookWait = null; s.softWait = null;
         out = { kind: 'sessionEnd' };
         break;
       case 'error':
@@ -153,6 +168,7 @@ export class Store {
         out = { kind: 'toolEnd', tool: 'error', cat: 'other', label: clip(ev.text, 40), isError: true, dur: 0 };
         break;
     }
+    s.turn?.record(ev, ts, pending);
     this.dirty = true;
     if (out) {
       out.ts = ts; out.sid = s.id; out.agent = s.agent; out.project = project; out.seq = ++this.seq;
@@ -168,22 +184,23 @@ export class Store {
     if (s.ended && !s.turnActive) return { status: 'sleep', reason: '已退出' };
     const idleFor = now - s.lastActivity;
     if (s.hookWait) return { status: 'waiting', reason: s.hookWait.reason };
-    if (s.turnActive && idleFor < ABANDON_MS) {
+    if (s.softWait) return { status: 'waiting', reason: s.softWait.reason };
+    if (s.turnActive) {
       for (const p of s.pending.values()) {
         if (p.sub) continue;
         if (ASK_TOOLS.has(p.tool)) return { status: 'waiting', reason: p.label };
       }
-      if (s.softWait) return { status: 'waiting', reason: s.softWait.reason };
+      // 无新事件不能证明执行已结束；超过阈值仍标为需留意。
+      if (idleFor > STALL_MS) return { status: 'stalled', reason: `${Math.round(idleFor / 60e3)} 分钟无新活动${idleFor >= ABANDON_MS ? '，结束情况未知' : ''}` };
       if (s.permissionMode !== 'bypassPermissions') {
         for (const p of s.pending.values()) {
           if (p.sub || LONG_TOOLS.has(p.tool) || p.tool.startsWith('mcp__')) continue;
           if (now - p.ts > WAIT_GUESS_MS && (s.permissionMode !== 'acceptEdits' || p.cat !== 'edit')) return { status: 'waiting', reason: `可能在等你批准：${p.label}`, guess: true };
         }
       }
-      if (idleFor > STALL_MS) return { status: 'stalled', reason: `${Math.round(idleFor / 60e3)} 分钟没有动静` };
       return { status: 'working', reason: '' };
     }
-    if (s.lastTurnEndAt && now - s.lastTurnEndAt < DONE_MS) return { status: 'done', reason: s.lastTurnEndReason === 'interrupted' ? '已中断' : '刚完成' };
+    if (s.lastTurnEndAt && now - s.lastTurnEndAt < DONE_MS) return { status: 'done', reason: s.lastTurnEndReason === 'interrupted' ? '已中断' : s.lastTurnEndReason === 'done' ? '本轮已结束' : '本轮异常结束' };
     if (idleFor > SLEEP_MS) return { status: 'sleep', reason: '' };
     return { status: 'idle', reason: '' };
   }
@@ -211,6 +228,7 @@ export class Store {
         model: s.model, permissionMode: s.permissionMode, status: st.status, reason: st.reason, guess: !!st.guess,
         lastActivity: s.lastActivity, createdAt: s.createdAt, turnStartedAt: s.turnActive ? s.turnStartedAt : 0,
         lastTurnEndAt: s.lastTurnEndAt, lastPrompt: s.lastPrompt, current: this.currentTool(s), subagents: subs,
+        lastTurnEndReason: s.lastTurnEndReason,
         lastError: s.lastError, tokens: s.tokens,
       });
     }
@@ -252,7 +270,9 @@ export class Store {
     if (!s) return null;
     const snap = this.snapshot().sessions.find((x) => x.id === id);
     const tools = [...s.toolStats.entries()].map(([tool, st]) => ({ tool, n: st.n, avg: Math.round(st.total / st.n), max: st.max, errors: st.errors })).sort((a, b) => b.n - a.n);
-    return { ...snap, tools, timeline: this.events(0, id).slice(-120), today: toPlain(this.todayOf(s) || emptyBucket()) };
+    return { ...snap, id: s.id, title: s.title || s.firstPrompt || '未命名会话',
+      turnSummary: s.turn?.summary(this.status(s), Date.now()) || null,
+      tools, timeline: this.events(0, id).slice(-120), today: toPlain(this.todayOf(s) || emptyBucket()) };
   }
 
   prune() {
