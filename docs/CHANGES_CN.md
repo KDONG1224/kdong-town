@@ -16,16 +16,18 @@
 | `public/js/alerts.js` | 统一冷却、去重、错误目标传递；疑似等待只发轻提示 |
 | `public/js/main.js` | 提醒与演示数据源切换；保留真实街区布局；按面板留出的空间取景；车间和角色点击及键盘入口 |
 | `public/js/inspector.js`（新增） | 车间历史对话与角色当前任务的中央面板，会话切换、刷新与空状态 |
+| `public/js/panels.js`（新增） | 十个主要浮层的独立收起/展开、键盘操作与浏览器记忆 |
+| `public/js/audio.js`（新增）、`public/js/util.js` | 原创本地循环轻音乐、独立音量、音频解锁与后台音乐暂停；声音偏好默认值 |
 | `public/style.css` | 沿用主题变量的卡片、关注区、紧凑三项摘要、折叠区与键盘反馈；修复小地图遮挡工具栏 |
 | `package.json` | 增加 `test` 与 `demo` 命令，运行依赖不变 |
 | `package-lock.json` | npm 安装补齐根包原有 MIT license 元数据，依赖版本不变 |
 | `scripts/demo.js`（新增） | 启动与页面同源的隔离演示，不再向真实数据源推送事件 |
 | `scripts/browser-check.js`（新增） | 可选 Edge / Playwright 浏览器回归与截图生成 |
-| `test/store.test.js`、`test/ui.test.js`、`test/http.test.js`、`test/dispatch.test.js`、`test/demo.test.js`、`test/conversation.test.js`（新增） | Node 内置自动化测试 |
+| `test/store.test.js`、`test/ui.test.js`、`test/http.test.js`、`test/dispatch.test.js`、`test/demo.test.js`、`test/conversation.test.js`、`test/audio.test.js`（新增） | Node 内置自动化测试 |
 | `README.md` | 新功能、截图、Windows 安装、测试与演示说明 |
 | `docs/PRODUCT_IMPROVEMENT_CN.md`（新增） | 产品设计、取舍、后续评测方案与开源归属 |
 | `docs/TESTING_CN.md`、`docs/BASELINE_MANIFEST.json`（新增） | 实际验证范围、原始文件校验 |
-| `docs/screenshots/*.png`（新增） | 十二张隔离模拟数据的真实页面截图 |
+| `docs/screenshots/*.png`（新增） | 十四张隔离模拟数据的真实页面截图 |
 
 没有修改 `server/dispatch.js`、`server/codex.js`、`server/claude.js`、3D 世界 / 角色 / 包裹实现及原始素材。主入口将车间和角色点击接入中央面板，镜头控制方式保留。`LICENSE`、`THIRD_PARTY_NOTICES.md` 原样保留。
 

@@ -7,7 +7,9 @@ import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
-import { alerts, AlertCooldown } from './alerts.js';
+import { PanelControls } from './panels.js';
+import { townAudio } from './audio.js';
+import { alerts, AlertCooldown, completedTurn } from './alerts.js';
 import { stateInfo } from './task.js';
 import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
@@ -123,7 +125,8 @@ const hud = new Hud({
     }
   },
 });
-const inspector = new Inspector({ onOpen: () => { onAction('showDetail'); stopTour(); hud.closeDrawer(); } });
+const inspector = new Inspector({ onOpen: () => { document.getElementById('audio-panel').hidden = true; onAction('showDetail'); stopTour(); hud.closeDrawer(); } });
+const panels = new PanelControls({ onLayout: () => { frame(); kick(); } });
 hud.showSleep = prefs.showSleep;
 document.getElementById('show-sleep').checked = prefs.showSleep;
 
@@ -152,6 +155,14 @@ function notifySession(message) {
     if (epoch === modeEpoch && run === currentRun) hud.openDetail(sid, target);
     else hud.toast({ kind: 'info', title: '这条提醒已过期', body: '数据模式或演示轮次已切换，请查看当前记录。' });
   } });
+}
+
+function notifyCompletion(session, at, reason) {
+  const abnormal = reason && reason !== 'done';
+  const who = AGENT[session.agent]?.name || session.agent;
+  const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${reason === 'interrupted' ? '本轮已中断' : abnormal ? '本轮异常结束' : '本轮已结束'}`,
+    body: `${displayTitle(session)} · 可查看执行摘要并确认结果`, sid: session.id, dedupeKey: `turnEnd:${at}` });
+  if (sent && !abnormal) actors[session.agent]?.celebrate();
 }
 
 function onState(s) {
@@ -238,21 +249,17 @@ function onState(s) {
   kick();
 
   // 状态变化提醒（首个快照只记基线）
-  const next = new Map(s.sessions.map((x) => [x.id, { status: x.status, guess: x.guess }]));
+  const next = new Map(s.sessions.map((x) => [x.id, { status: x.status, guess: x.guess, lastTurnEndAt: x.lastTurnEndAt }]));
   if (!first) {
     for (const x of s.sessions) {
       const was = prev.get(x.id);
+      if (completedTurn(x, was)) notifyCompletion(x, x.lastTurnEndAt, x.lastTurnEndReason);
       if (was?.status === x.status && (x.status !== 'waiting' || was.guess === x.guess)) continue;
       const name = displayTitle(x);
       const who = AGENT[x.agent]?.name || x.agent;
       if (x.status === 'waiting') {
         const info = stateInfo(x);
         notifySession({ kind: 'wait', title: `${who} · ${x.guess ? '疑似等待' : '已确认等待'}`, body: `${name} · ${x.reason || info.text} · ${info.advice}`, sid: x.id, guess: x.guess });
-      } else if (x.status === 'done' && ['working', 'stalled', 'waiting'].includes(was?.status)) {
-        const interrupted = x.lastTurnEndReason === 'interrupted';
-        const abnormal = x.lastTurnEndReason && x.lastTurnEndReason !== 'done';
-        notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${interrupted ? '本轮已中断' : abnormal ? '本轮异常结束' : '本轮已结束'}`, body: `${name} · 可查看执行摘要并确认结果`, sid: x.id });
-        if (!abnormal) actors[x.agent]?.celebrate();
       } else if (x.status === 'stalled') {
         notifySession({ kind: 'stalled', title: '长时间无活动', body: `${name} · 建议检查执行日志，不代表一定出错`, sid: x.id });
       }
@@ -264,6 +271,10 @@ function onState(s) {
 
 function onEvent(ev) {
   hud.pushEvent(ev);
+  if (!first && ev.kind === 'turnEnd') {
+    const session = snap?.sessions.find((s) => s.id === ev.sid) || { id: ev.sid, agent: ev.agent, title: ev.project };
+    notifyCompletion(session, ev.ts, ev.reason);
+  }
   if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '存在运行错误' : '存在工具错误', body: `${ev.errorText || ev.label || ev.tool} · 点击定位对应记录`, sid: ev.sid, target: { seq: ev.seq, ts: ev.ts, toolId: ev.toolId } });
   if (!replay) parcels.onEvent(ev);
   kick();
@@ -431,6 +442,7 @@ async function startReplay(speed = 30) {
   const t0 = events[0].ts, t1 = events[events.length - 1].ts;
   replay = { events, i: 0, clock: t0, t0, t1: Math.max(t1, t0 + 1), speed };
   parcels.timeScale = Math.min(6, speed / 10);
+  panels.set('replay', false);
   hud.setToggle('replay', true);
   kick();
 }
@@ -455,7 +467,7 @@ document.getElementById('replay').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !replay) return;
   if (b.id === 'replay-stop') stopReplay();
-  else { replay.speed = +b.dataset.speed; parcels.timeScale = Math.min(6, replay.speed / 10); }
+  else if (b.dataset.speed) { replay.speed = +b.dataset.speed; parcels.timeScale = Math.min(6, replay.speed / 10); }
 });
 
 // ---------- 工具栏 ----------
@@ -479,8 +491,20 @@ async function onAction(act, value) {
     case 'time': prefs.time = TIMES[(TIMES.indexOf(prefs.time) + 1) % TIMES.length]; applyEnv(); break;
     case 'sound':
       prefs.sound = !prefs.sound;
-      if (prefs.sound) { alerts.unlock(); alerts.sound = true; alerts.play('done'); }
+      townAudio.configure(prefs);
+      if (prefs.sound) { await alerts.unlock(); townAudio.play('done'); }
       break;
+    case 'music':
+      prefs.music = !prefs.music;
+      townAudio.configure(prefs);
+      if (prefs.music) await townAudio.unlock();
+      break;
+    case 'audio': {
+      const panel = document.getElementById('audio-panel');
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) { inspector.close(); panels.set('audio-panel', false); }
+      break;
+    }
     case 'notify':
       prefs.notify = !prefs.notify && (await alerts.requestNotify());
       if (!prefs.notify && typeof Notification !== 'undefined' && Notification.permission === 'denied') hud.toast({ kind: 'info', title: '通知被浏览器拦截了', body: '在地址栏左侧的网站设置里允许通知' });
@@ -495,10 +519,10 @@ async function onAction(act, value) {
 function syncPrefs() {
   alerts.sound = prefs.sound;
   alerts.notify = prefs.notify;
+  townAudio.configure(prefs);
   document.body.classList.toggle('nolabels', !prefs.labels);
   document.body.classList.toggle('nopanel', prefs.panel === false);
   hud.setToggle('labels', prefs.labels);
-  hud.setToggle('sound', prefs.sound);
   hud.setToggle('notify', prefs.notify);
   hud.setToggle('panel', prefs.panel !== false);
   hud.setToggle('quality', prefs.hq, prefs.hq ? '画质：高' : '画质：省电');
@@ -506,8 +530,43 @@ function syncPrefs() {
   savePrefs(prefs);
   kick();
 }
+function updateAudioUI() {
+  const locked = townAudio.ctx?.state !== 'running';
+  hud.setToggle('music', prefs.music, `音乐：${townAudio.musicState}`);
+  hud.setToggle('sound', prefs.sound, `提示音：${!prefs.sound ? '关' : townAudio.unavailable ? '不可用' : locked ? '待点击' : '开'}`);
+  hud.setToggle('audio', !document.getElementById('audio-panel').hidden);
+  for (const key of ['music', 'sound']) {
+    document.getElementById(`${key}-enabled`).checked = !!prefs[key];
+    const value = Math.round(townAudio.settings[`${key}Volume`] * 100);
+    document.getElementById(`${key}-volume`).value = value;
+    document.getElementById(`${key}-volume-value`).textContent = `${value}%`;
+  }
+  document.getElementById('audio-status').textContent = townAudio.unavailable ? '浏览器暂时无法启用音频，请再次点击音乐或试听。'
+    : (prefs.music || prefs.sound) && locked ? '点击页面任意位置后，恢复已保存的声音设置。'
+    : prefs.sound || prefs.music ? `背景音乐：${townAudio.musicState}；正常完成播放提示音，中断和异常使用另一种提醒。` : '音乐和提示音可独立开启，试听不会改变开关。';
+}
+townAudio.onChange = updateAudioUI;
+townAudio.setHidden(document.hidden);
+for (const key of ['music', 'sound']) {
+  document.getElementById(`${key}-enabled`).addEventListener('change', () => onAction(key));
+  document.getElementById(`${key}-volume`).addEventListener('input', (event) => {
+    prefs[`${key}Volume`] = Number(event.target.value) / 100;
+    syncPrefs();
+  });
+}
+document.getElementById('audio-close').addEventListener('click', () => { document.getElementById('audio-panel').hidden = true; updateAudioUI(); });
+document.getElementById('sound-preview').addEventListener('click', async () => {
+  if (await townAudio.unlock()) {
+    const played = townAudio.play('done', { preview: true });
+    document.getElementById('audio-status').textContent = played ? '正在试听完成提示音。' : townAudio.settings.soundVolume === 0 ? '提示音量为 0，请调高后试听。' : '请稍后再次试听。';
+  }
+});
+document.addEventListener('visibilitychange', () => townAudio.setHidden(document.hidden));
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { document.getElementById('audio-panel').hidden = true; updateAudioUI(); } });
 syncPrefs();
-addEventListener('pointerdown', () => { if (prefs.sound) alerts.unlock(); }, { once: true });
+const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
+addEventListener('pointerdown', unlockAudio, { passive: true });
+addEventListener('keydown', unlockAudio);
 
 // ---------- 悬停与点击 ----------
 const ray = new THREE.Raycaster();

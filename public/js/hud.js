@@ -18,6 +18,8 @@ const ICONS = {
   weather: '<path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 18 10a3.5 3.5 0 0 1 0 7z"/>',
   time: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+  music: '<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="3"/><ellipse cx="18" cy="16" rx="3" ry="3"/>',
+  audio: '<path d="M5 3v18M12 3v18M19 3v18M2 8h6M9 16h6M16 10h6"/>',
   notify: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   replay: '<path d="M12 7v5l3 2"/><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   quality: '<path d="M12 3l2.4 5.6L20 9.3l-4.3 3.9 1.2 5.8L12 16l-4.9 3 1.2-5.8L4 9.3l5.6-.7z"/>',
@@ -29,7 +31,7 @@ const ICONS = {
 const TOOLS = [
   ['home', '回到全景'], ['rotL', '左转'], ['rotR', '右转'], ['zoomIn', '放大'], ['zoomOut', '缩小'], '|',
   ['labels', '名牌'], ['tour', '巡游'], ['tank', '鱼缸'], ['weather', '天气'], ['time', '昼夜'], ['quality', '画质'], '|',
-  ['sound', '声音'], ['notify', '通知'], ['replay', '回放'], ['report', '报表'], ['dispatch', '派单'], ['agents', 'agent'], ['panel', '面板'],
+  ['music', '音乐：关'], ['sound', '提示音：关'], ['audio', '音量'], ['notify', '通知'], ['replay', '回放'], ['report', '报表'], ['dispatch', '派单'], ['agents', 'agent'], ['panel', '面板'],
 ];
 
 const agentTag = (a) => `<span class="ag" style="--c:${AGENT[a]?.color || '#888'}">${esc(AGENT[a]?.name || a)}</span>`;
@@ -127,7 +129,7 @@ export class Hud {
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
-      if (act === 'report' || act === 'dispatch' || act === 'agents') this.tab === act ? this.closeDrawer() : this.openTab(act);
+      if (act === 'report' || act === 'dispatch' || act === 'agents') this.tab === act && !$('drawer').classList.contains('is-collapsed') ? this.closeDrawer() : this.openTab(act);
       else this.onAction(act);
     });
   }
@@ -136,6 +138,7 @@ export class Hud {
     const b = document.querySelector(`.tb[data-act="${act}"]`);
     if (!b) return;
     b.classList.toggle('on', !!on);
+    b.setAttribute('aria-pressed', String(!!on));
     if (title) { b.title = title; b.querySelector('span').textContent = title; }
   }
 
@@ -306,6 +309,7 @@ export class Hud {
     if (tab === 'detail' && !this.sid) tab = 'report';
     this.tab = tab;
     $('drawer').hidden = false;
+    document.dispatchEvent(new CustomEvent('panel-expand', { detail: 'drawer' }));
     document.body.classList.add('drawer-open');
     this.onLayout?.();
     for (const b of $('tabs').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);

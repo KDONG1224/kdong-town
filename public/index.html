@@ -14,24 +14,29 @@
   <div id="scene"></div>
 
   <div id="hud">
-    <header class="brand card">
+    <header class="brand card" id="brand-panel" data-panel="品牌状态栏">
+      <div class="brand-content panel-content" id="brand-content">
       <div class="logo"><span></span><span></span></div>
       <div>
         <b>Agent 小镇</b>
         <small>每个 agent 一个街区的实时流水线</small>
       </div>
       <span class="live" id="live"><i></i><em>实时</em></span>
+      </div>
     </header>
 
-    <section class="stats card" id="stats"></section>
+    <section class="stats card" id="stats-panel" data-panel="统计栏"><div class="stats-content panel-content" id="stats"></div></section>
 
-    <div class="clock card" id="clock">
+    <div class="clock card" id="clock" data-panel="时间天气栏">
+      <div class="panel-content" id="clock-content">
       <b id="clock-time">--:--</b>
       <span id="clock-date"></span>
       <span id="clock-weather"></span>
+      </div>
     </div>
 
-    <aside class="left card" id="left">
+    <aside class="left card" id="left" data-panel="会话栏">
+      <div class="left-content panel-content" id="left-content">
       <div class="left-head">
         <b>会话</b>
         <button class="btn demo-entry" data-demo-action="start">体验演示</button>
@@ -46,9 +51,11 @@
       <div class="sec-title">定时任务 <a href="#" data-tab="schedule">全部</a></div>
       <div class="sched-mini" id="sched-mini"></div>
       <div class="agent-cards" id="agent-cards"></div>
+      </div>
     </aside>
 
-    <aside class="drawer card" id="drawer" hidden>
+    <aside class="drawer card" id="drawer" data-panel="详情栏" hidden>
+      <div class="drawer-content panel-content" id="drawer-content">
       <nav class="tabs" id="tabs">
         <button data-tab="detail">详情</button>
         <button data-tab="report">报表</button>
@@ -59,13 +66,15 @@
         <button class="close" id="drawer-close" title="关闭">×</button>
       </nav>
       <div class="drawer-body" id="drawer-body"></div>
+      </div>
     </aside>
 
-    <nav class="toolbar card" id="toolbar"></nav>
+    <div class="toolbar card" id="toolbar-panel" data-panel="工具栏"><nav class="toolbar-items panel-content" id="toolbar"></nav></div>
 
-    <canvas class="minimap card" id="minimap" title="小地图：点击跳转 · Shift+拖动街区可挪位置"></canvas>
+    <div class="minimap card" id="minimap-panel" data-panel="小地图"><canvas class="panel-content" id="minimap" title="小地图：点击跳转 · Shift+拖动街区可挪位置"></canvas></div>
 
-    <div class="replay card" id="replay" hidden>
+    <div class="replay card" id="replay" data-panel="回放栏" hidden>
+      <div class="replay-content panel-content" id="replay-content">
       <b>回放最近 1 小时</b>
       <span id="replay-clock"></span>
       <div class="bar"><i id="replay-progress"></i></div>
@@ -73,17 +82,33 @@
       <button data-speed="30">30×</button>
       <button data-speed="60">60×</button>
       <button id="replay-stop">退出</button>
+      </div>
     </div>
+
+    <section class="audio-panel card" id="audio-panel" data-panel="声音设置" aria-label="声音设置" hidden>
+      <div class="panel-content" id="audio-content">
+        <header><b>声音设置</b><button class="btn" id="audio-close" aria-label="关闭声音设置">×</button></header>
+        <label class="audio-switch"><span>背景音乐</span><input type="checkbox" id="music-enabled"></label>
+        <label class="audio-volume" for="music-volume">音乐音量 <output id="music-volume-value">18%</output><input type="range" id="music-volume" min="0" max="100" step="1" value="18"></label>
+        <label class="audio-switch"><span>任务与提醒音效</span><input type="checkbox" id="sound-enabled"></label>
+        <label class="audio-volume" for="sound-volume">提示音量 <output id="sound-volume-value">50%</output><input type="range" id="sound-volume" min="0" max="100" step="1" value="50"></label>
+        <button class="btn" id="sound-preview">试听完成提示音</button>
+        <p class="hint" id="audio-status" aria-live="polite"></p>
+        <small>音乐为本地合成轻音乐，切到后台自动暂停；完成提示音独立工作。</small>
+      </div>
+    </section>
 
     <div class="toasts" id="toasts"></div>
   </div>
 
   <div class="tank-hint" id="tank-hint">鱼缸模式 · 按 Esc 或双击退出</div>
-  <section class="center-inspector card" id="inspector" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
+  <section class="center-inspector card" id="inspector" data-panel="中央面板" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
+    <div class="inspector-content panel-content" id="inspector-content">
     <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="关闭中央面板">×</button></header>
     <p class="inspector-description" id="inspector-description"></p>
     <div class="inspector-picker"><label for="inspector-session">会话</label><select id="inspector-session"></select><span id="inspector-count"></span></div>
     <div class="inspector-body" id="inspector-body"></div>
+    </div>
   </section>
   <div class="tooltip" id="tooltip" hidden></div>
 

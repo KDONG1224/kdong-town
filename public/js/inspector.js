@@ -50,6 +50,7 @@ export class Inspector {
     this.context = context;
     this.onOpen?.();
     this.root.hidden = false;
+    document.dispatchEvent(new CustomEvent('panel-expand', { detail: 'inspector' }));
     this.title.textContent = context.mode === 'agent' ? `${AGENT[context.agent]?.name || context.agent} · 当前任务与指令` : `${context.project || '空闲车间'} · 历史对话`;
     document.getElementById('inspector-description').textContent = context.mode === 'agent'
       ? '展示正在处理的任务、用户指令与已记录的公开动作。'

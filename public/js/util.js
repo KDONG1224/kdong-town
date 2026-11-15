@@ -108,7 +108,7 @@ export function rename(id, title) {
 
 const PREFS_KEY = 'agent-town:prefs';
 export function loadPrefs() {
-  const def = { sound: false, notify: false, labels: true, weather: 'auto', time: 'auto', showSleep: false };
+  const def = { sound: false, music: false, soundVolume: 0.5, musicVolume: 0.18, notify: false, labels: true, weather: 'auto', time: 'auto', showSleep: false };
   try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return def; }
 }
 export function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch {} }
