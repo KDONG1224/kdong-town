@@ -54,6 +54,10 @@
 
 截图：[工作](screenshots/task-working.png)、[确认等待](screenshots/task-waiting.png)、[疑似等待](screenshots/task-suspected.png)、[摘要](screenshots/task-summary.png)、[夜间](screenshots/task-night.png)。
 
+## 交付包校验
+
+从源码 ZIP 重新解压，在新目录执行 `npm ci` 和 `node --test`，15 项测试再次通过。完整二进制 patch 已对原始 ZIP 解压目录进行应用检查；Git bundle 通过完整性验证。原始 42 个文件的 ZIP 哈希与 Git 基线逐文件一致。交付源码不包含本机日志、`node_modules` 或用户配置。
+
 ## 验证范围与尚未验证部分
 
 - 已测试本机真实 Codex 日志读取；**未测试真实 Claude CLI 运行**，仅测试原适配器格式夹具。
