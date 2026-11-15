@@ -15,9 +15,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yuyongyan29-dev/agent-town.git"
+    "url": "git+https://github.com/3679qwerr/agent-town.git"
   },
-  "homepage": "https://github.com/yuyongyan29-dev/agent-town#readme",
+  "homepage": "https://github.com/3679qwerr/agent-town#readme",
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
