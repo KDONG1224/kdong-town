@@ -59,4 +59,31 @@ test('独立 HTTP 服务：空数据、ingest、SSE、摘要、报表、回放�
   assert.equal(badHost, 403);
   assert.equal((await post('/api/dispatch', { agent: 'other', cwd: home, prompt: 'test' })).status, 400);
   assert.equal((await post('/api/dispatch', { agent: 'codex', cwd: home, prompt: 'test' })).status, 400);
+
+  // 演示与真实查询、事件流、统计及写入权限分别隔离。
+  assert.equal((await post('/api/demo', { action: 'start' }, { Origin: 'https://outside.example' })).status, 403);
+  const demo = await (await post('/api/demo', { action: 'start' })).json();
+  assert.equal(demo.mode, 'demo'); assert.equal(demo.sessions.length, 1);
+  assert.equal((await get('/api/state')).sessions[0].id, 'http-demo');
+  assert.equal((await get('/api/state?mode=demo')).sessions[0].id, demo.demo.sid);
+  assert.equal((await fetch(base + '/api/session/http-demo?mode=demo')).status, 404);
+  assert.equal((await get('/api/report?mode=demo')).at(-1).total.errors, 0);
+  assert.deepEqual(await get('/api/projects?mode=demo'), []);
+  assert.deepEqual(await get('/api/jobs?mode=demo'), []);
+  assert.equal((await post('/api/dispatch?mode=demo', { agent: 'codex', cwd: home, prompt: 'test' })).status, 403);
+  assert.equal((await post('/api/agents?mode=demo', { id: 'new' })).status, 403);
+  assert.equal((await post('/api/ingest?mode=demo', { agent: 'demo', events })).status, 403);
+  const ensured = await (await post('/api/demo', { action: 'ensure' })).json();
+  assert.equal(ensured.demo.sid, demo.demo.sid);
+  const error = detail.timeline.find((e) => e.isError);
+  assert.equal((await get(`/api/events?sid=http-demo&seq=${error.seq}`))[0].ts, error.ts);
+  const demoAbort = new AbortController();
+  const demoStream = await fetch(base + '/api/stream?mode=demo', { signal: demoAbort.signal });
+  const demoReader = demoStream.body.getReader();
+  const initialDemo = new TextDecoder().decode((await demoReader.read()).value);
+  assert.match(initialDemo, /"mode":"demo"/); assert.doesNotMatch(initialDemo, /http-demo/);
+  await post('/api/ingest', { agent: 'demo', events: [{ sid: 'http-demo', kind: 'error', text: 'real-only' }] });
+  const nextDemo = new TextDecoder().decode((await demoReader.read()).value);
+  assert.doesNotMatch(nextDemo, /real-only|http-demo/);
+  demoAbort.abort(); await demoReader.cancel().catch(() => {});
 });

@@ -6,13 +6,14 @@ import { World, loadTown, releaseTextures } from './world.js';
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
-import { alerts } from './alerts.js';
+import { alerts, AlertCooldown } from './alerts.js';
 import { stateInfo } from './task.js';
-import { connect, getJSON } from './api.js';
+import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
 
 const prefs = loadPrefs();
+let demoMode = false, currentRun = 0, modeBusy = false, modeEpoch = 0, stream = null;
 let raf = 0, timer = 0; // 帧调度（见主循环 kick / loop）
 const WEATHERS = ['auto', 'clear', 'cloudy', 'rain', 'snow', 'storm', 'fog'];
 const WEATHER_NAME = { clear: '晴', partly: '多云', cloudy: '阴', fog: '雾', rain: '雨', snow: '雪', storm: '雷雨' };
@@ -70,6 +71,7 @@ const RING = [];
 for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) RING.push([i * (DISTRICT.w + GAP), j * (DISTRICT.d + GAP)]);
 RING.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function placeDistrict(agent) {
+  if (demoMode && agent === 'demo') return [0, 0];
   const others = Object.entries(spots).filter(([a]) => a !== agent && !world.districts[a]).map(([, p]) => p);
   const free = (c) => !overlaps(c) && !others.some(([x, z]) => Math.abs(x - c[0]) < DISTRICT.w + 6 && Math.abs(z - c[1]) < DISTRICT.d + 6);
   if (!spots[agent] || overlaps(spots[agent])) spots[agent] = RING.find(free) || [0, 0];
@@ -86,11 +88,12 @@ function ensureAgent(id) {
 const toWorld = (v, D) => new THREE.Vector3().copy(v).add(D.group.position);
 const factoryPos = (D, i) => D.factories[i].group.getWorldPosition(new THREE.Vector3());
 
-// 左侧面板盖住画面时，把投影中心右移，让小镇落在空出来的区域
+// 按左右面板留出的空间取景，不改变相机控制和场景坐标。
 function frame() {
   const show = prefs.panel !== false && !document.body.classList.contains('tank') && innerWidth >= 900;
   const left = show ? document.getElementById('left').getBoundingClientRect().right : 0;
-  camera.setViewOffset(innerWidth, innerHeight, -left / 2, 0, innerWidth, innerHeight);
+  const right = show && document.body.classList.contains('drawer-open') ? innerWidth - document.getElementById('drawer').getBoundingClientRect().left : 0;
+  camera.setViewOffset(innerWidth, innerHeight, -(left - right) / 2, 0, innerWidth, innerHeight);
 }
 
 // ---------- HUD ----------
@@ -101,6 +104,7 @@ let tween = null;
 
 const hud = new Hud({
   onAction,
+  onLayout: () => { frame(); kick(); },
   onSelectSession: () => {},
   onFilter: (f) => {
     document.body.classList.toggle('filtered', !!f);
@@ -128,14 +132,25 @@ let prev = new Map();
 let first = true;
 
 function notifySession(message) {
-  return alerts.send(message, { toast: (m) => hud.toast(m), open: (sid) => hud.openDetail(sid) });
+  const epoch = modeEpoch, run = currentRun;
+  return alerts.send(message, { toast: (m) => hud.toast(m), open: (sid, target) => {
+    if (epoch === modeEpoch && run === currentRun) hud.openDetail(sid, target);
+    else hud.toast({ kind: 'info', title: '这条提醒已过期', body: '数据模式或演示轮次已切换，请查看当前记录。' });
+  } });
 }
 
 function onState(s) {
+  const newDemoRun = s.mode === 'demo' && currentRun !== s.demo.run;
+  if (newDemoRun) {
+    currentRun = s.demo.run;
+    hud.resetView();
+    parcels.clear(); parcels.seeded = false;
+    prev = new Map(); first = true;
+    alerts.cooldown = new AlertCooldown();
+  }
   snap = s;
+  hud.setDemo(s.demo || null, modeBusy);
   setAgents(s.agents);
-  for (const a of s.agents || []) ensureAgent(a.id);
-  for (const x of s.sessions) ensureAgent(x.agent);
   // 被移除的 agent：街区、角色、包裹一起收走
   const live = new Set([...(s.agents || []).map((a) => a.id), ...s.sessions.map((x) => x.agent)]);
   for (const id of Object.keys(world.districts)) {
@@ -143,9 +158,10 @@ function onState(s) {
     for (const [k, p] of parcels.items) if (p.agent === id) parcels.release(k);
     world.removeDistrict(id);
     delete actors[id];
-    delete spots[id];
-    saveSpots();
+    if (!demoMode) { delete spots[id]; saveSpots(); }
   }
+  for (const a of s.agents || []) ensureAgent(a.id);
+  for (const x of s.sessions) ensureAgent(x.agent);
   hud.setState(s);
   hud.setClock(s.now);
 
@@ -188,7 +204,12 @@ function onState(s) {
     D.setLod(STATUS[actors[a].state].color, actors[a].summary);
   }
   if (!replay) parcels.reconcile(s.sessions);
-  alerts.badge(s.sessions.filter((x) => x.status === 'waiting').length);
+  alerts.badge(s.sessions.filter((x) => x.status === 'waiting' && !x.guess).length);
+  if (newDemoRun && s.demo.sid) {
+    hud.openDetail(s.demo.sid);
+    const district = world.districts.demo;
+    if (district) flyTo(toWorld(district.plaza.agentPos, district), 60);
+  }
   kick();
 
   // 状态变化提醒（首个快照只记基线）
@@ -218,12 +239,36 @@ function onState(s) {
 
 function onEvent(ev) {
   hud.pushEvent(ev);
-  if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '存在运行错误' : '存在工具错误', body: `${ev.errorText || ev.label || ev.tool} · 建议查看错误详情`, sid: ev.sid });
+  if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '存在运行错误' : '存在工具错误', body: `${ev.errorText || ev.label || ev.tool} · 点击定位对应记录`, sid: ev.sid, target: { seq: ev.seq, ts: ev.ts, toolId: ev.toolId } });
   if (!replay) parcels.onEvent(ev);
   kick();
 }
 
-connect({ onState, onEvent, onStatus: (ok) => hud.setLive(ok) });
+async function switchMode(toDemo, action = 'start') {
+  if (modeBusy) return;
+  modeBusy = true;
+  hud.setDemo(snap?.demo || null, true);
+  try {
+    const initial = toDemo ? await postJSON('/api/demo', { action }) : await getJSON('/api/state', { demo: false });
+    stream?.close();
+    stopReplay(); stopTour();
+    parcels.clear(); parcels.seeded = false;
+    setApiMode(toDemo);
+    demoMode = toDemo; currentRun = 0;
+    const epoch = ++modeEpoch;
+    prev = new Map(); first = true;
+    hud.resetView();
+    alerts.cooldown = new AlertCooldown();
+    const url = new URL(location.href);
+    if (toDemo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
+    history.replaceState(null, '', url);
+    onState(initial);
+    if (!toDemo) home();
+    hud.setSchedule([]);
+    loadSchedule();
+    stream = connect({ onState: (s) => { if (epoch === modeEpoch) onState(s); }, onEvent: (e) => { if (epoch === modeEpoch) onEvent(e); }, onStatus: (ok) => { if (epoch === modeEpoch) hud.setLive(ok); } });
+  } finally { modeBusy = false; hud.setDemo(snap?.demo || null); }
+}
 parcels.onShip = (agent) => { alerts.play('pop'); actors[agent]?.hop(); };
 
 // ---------- 天气与昼夜 ----------
@@ -389,6 +434,11 @@ document.getElementById('replay').addEventListener('click', (e) => {
 
 // ---------- 工具栏 ----------
 async function onAction(act, value) {
+  if (act === 'demo') {
+    try { await switchMode(value !== 'exit'); }
+    catch (e) { hud.toast({ kind: 'error', title: '切换失败', body: `${e.message}，请检查本地服务后重试。` }); }
+    return;
+  }
   switch (act) {
     case 'showDetail': prefs.panel = true; if (document.body.classList.contains('tank')) setTank(false); break;
     case 'home': stopTour(); home(); break;
@@ -667,3 +717,4 @@ function loop(now) {
 }
 setInterval(() => { if (!snap) hud.setClock(Date.now()); }, 1000);
 kick();
+switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '连接失败', body: e.message }));

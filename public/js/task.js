@@ -1,4 +1,7 @@
 // 文案只翻译已有观测字段，不推测任务计划、完成度或质量。
+export const matchesError = (ev, target) => !!(ev?.isError && target && ev.ts === target.ts &&
+  (target.seq == null || ev.seq === target.seq) && (!target.toolId || ev.toolId === target.toolId));
+
 export function stateInfo(s) {
   switch (s.status) {
     case 'working': return { name: 'Working · 运行中', text: 'Agent 正在执行本轮任务。', advice: '正在执行，无需干预' };

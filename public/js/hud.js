@@ -1,7 +1,7 @@
 // 2D 面板：统计条、会话列表、右侧抽屉（详情 / 报表 / 定时 / 派单 / 事件）、工具栏、提示
 import { getJSON, postJSON } from './api.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
-import { stateInfo, currentAction, toolAction } from './task.js';
+import { stateInfo, currentAction, toolAction, matchesError } from './task.js';
 
 const $ = (id) => document.getElementById(id);
 const ORDER = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
@@ -52,10 +52,11 @@ function eventText(ev) {
 const eventColor = (ev) => (ev.isError ? '#d64541' : ev.kind === 'wait' ? STATUS.waiting.color : ev.kind === 'turnEnd' ? STATUS.done.color : ev.kind === 'turnStart' ? '#1f2633' : CAT[ev.cat]?.color || '#bbb');
 
 export class Hud {
-  constructor({ onAction, onSelectSession, onFilter }) {
+  constructor({ onAction, onSelectSession, onFilter, onLayout }) {
     this.onAction = onAction;
     this.onSelectSession = onSelectSession;
     this.onFilter = onFilter;
+    this.onLayout = onLayout;
     this.snap = null;
     this.filter = null;
     this.showSleep = false;
@@ -69,6 +70,10 @@ export class Hud {
     this.timers = {};
 
     this.buildToolbar();
+    $('left').addEventListener('click', (e) => {
+      const action = e.target.closest('[data-demo-action]');
+      if (action) this.onAction('demo', action.dataset.demoAction);
+    });
     $('sessions').addEventListener('click', (e) => {
       const row = e.target.closest('[data-sid]');
       if (row) return this.openDetail(row.dataset.sid);
@@ -95,7 +100,7 @@ export class Hud {
     $('toasts').addEventListener('click', (e) => {
       const t = e.target.closest('.toast');
       if (!t) return;
-      if (t.dataset.sid) this.openDetail(t.dataset.sid);
+      if (t.dataset.sid) this.openDetail(t.dataset.sid, t.dataset.eventTarget ? JSON.parse(t.dataset.eventTarget) : null);
       t.remove();
     });
     $('toasts').addEventListener('keydown', (e) => {
@@ -137,6 +142,28 @@ export class Hud {
   }
 
   // ---------- 快照 ----------
+  resetView() {
+    this.closeDrawer();
+    this.sid = null;
+    this.detail = null;
+    this.errorTarget = null;
+    this.errorContext = undefined;
+    this.events = [];
+    this.report = { days: 7, metric: 'turns', data: null, at: 0 };
+    this.html = {};
+    this.setFilter(null);
+    $('toasts').replaceChildren();
+    this.toastsShown.clear();
+  }
+
+  setDemo(demo, busy = false) {
+    this.demo = !!demo;
+    $('demo-banner').hidden = !demo;
+    document.querySelector('.demo-entry').hidden = !!demo;
+    $('demo-stage').textContent = demo?.stage || '';
+    for (const button of document.querySelectorAll('[data-demo-action]')) button.disabled = busy;
+  }
+
   setState(snap) {
     this.snap = snap;
     const c = {};
@@ -146,9 +173,9 @@ export class Hud {
       ['run', c.working || 0, '运行中'],
       ['hot', c.waiting || 0, '等你处理'],
       ['warn', c.stalled || 0, '需留意'],
-      ['', t.turns || 0, '今日完成轮次', 'report'],
-      ['', fmtNum(t.tokens), '今日 tokens', 'report'],
-      ['', `${Math.round(t.minutes || 0)}`, '今日工作分钟', 'report'],
+      ['', t.turns || 0, this.demo ? '演示结束轮次' : '今日完成轮次', 'report'],
+      ['', fmtNum(t.tokens), this.demo ? '模拟 tokens' : '今日 tokens', 'report'],
+      ['', `${Math.round(t.minutes || 0)}`, this.demo ? '模拟工作分钟' : '今日工作分钟', 'report'],
     ].map(([cls, n, label, click]) => `<div class="stat ${cls && n ? cls : ''}"${click ? ` data-click="${click}"` : ''}><b>${n}</b><span>${label}</span></div>`).join(''));
     this.renderSessions();
     this.renderAgents();
@@ -203,7 +230,7 @@ export class Hud {
   renderAgents() {
     if (!this.snap) return;
     const by = this.snap.today?.byAgent || {};
-    this.put('agent-cards', Object.keys(AGENT).map((a) => {
+    this.put('agent-cards', (this.snap.agents?.map((a) => a.id) || Object.keys(AGENT)).map((a) => {
       const ss = this.snap.sessions.filter((s) => s.agent === a);
       const live = ss.filter((s) => ['working', 'waiting', 'stalled'].includes(s.status)).length;
       const b = by[a] || {};
@@ -212,7 +239,7 @@ export class Hud {
       const bar = Object.keys(CAT).map((k) => (cats[k] ? `<i style="width:${(cats[k] / total) * 100}%;background:${CAT[k].color}" title="${CAT[k].name} ${cats[k]}"></i>` : '')).join('');
       return `<div class="agent-card${this.filter?.agent === a ? ' sel' : ''}" data-agent="${a}" style="--c:${AGENT[a].color}">
         <div class="top"><i></i>${esc(AGENT[a].name)}</div>
-        <div class="nums"><span>在跑 <b>${live}</b></span><span>今日 <b>${b.turns || 0}</b> 轮</span><span><b>${fmtNum(b.tokens)}</b> tok</span></div>
+        <div class="nums"><span>在跑 <b>${live}</b></span><span>${this.demo ? '本次' : '今日'} <b>${b.turns || 0}</b> 轮</span><span><b>${fmtNum(b.tokens)}</b> tok</span></div>
         <div class="catbar">${bar}</div></div>`;
     }).join(''));
   }
@@ -238,10 +265,13 @@ export class Hud {
   }
 
   // ---------- 抽屉 ----------
-  openDetail(sid) {
+  openDetail(sid, target = null) {
     this.onAction?.('showDetail');
     this.sid = sid;
     this.detail = null;
+    this.errorTarget = target;
+    this.errorContext = undefined;
+    this.errorFocusPending = !!target;
     this.onSelectSession?.(sid);
     this.openTab('detail');
   }
@@ -251,6 +281,7 @@ export class Hud {
     this.tab = tab;
     $('drawer').hidden = false;
     document.body.classList.add('drawer-open');
+    this.onLayout?.();
     for (const b of $('tabs').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
     clearInterval(this.timers.tab);
     this.renderTab();
@@ -266,6 +297,7 @@ export class Hud {
     clearInterval(this.timers.tab);
     $('drawer').hidden = true;
     document.body.classList.remove('drawer-open');
+    this.onLayout?.();
     this.renderSessions();
   }
 
@@ -285,17 +317,37 @@ export class Hud {
     this.html.drawer = html;
     body.innerHTML = html;
     body.scrollTop = keep;
+    if (this.errorFocusPending) {
+      const el = body.querySelector('.error-focus');
+      if (el) {
+        body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 10;
+        el.focus({ preventScroll: true });
+        this.errorFocusPending = false;
+      }
+    }
   }
 
   // 详情
   async loadDetail() {
     if (!this.sid) return;
     const sid = this.sid;
+    const target = this.errorTarget;
     try {
       const d = await getJSON(`/api/session/${encodeURIComponent(sid)}`);
-      if (sid !== this.sid) return;
+      if (sid !== this.sid || target !== this.errorTarget) return;
+      if (target && this.errorContext === undefined) {
+        let found = d.timeline?.find((ev) => matchesError(ev, target));
+        if (!found) {
+          try {
+            const events = await getJSON(`/api/events?sid=${encodeURIComponent(sid)}${target.seq != null ? `&seq=${target.seq}` : `&since=${target.ts}`}`);
+            found = events.find((ev) => matchesError(ev, target));
+          } catch { found = { unavailable: true }; }
+        }
+        if (sid !== this.sid || target !== this.errorTarget) return;
+        this.errorContext = found || null;
+      }
       this.detail = d;
-    } catch { if (sid !== this.sid) return; this.detail = { missing: true }; }
+    } catch { if (sid !== this.sid || target !== this.errorTarget) return; this.detail = { missing: true }; }
     if (this.tab === 'detail') this.renderTab();
   }
 
@@ -310,6 +362,7 @@ export class Hud {
     let h = `<h3><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${st.color}"></span>${esc(displayTitle(d))}</h3>
       <div class="row">${agentTag(d.agent)}${sessionChip(d)}<span class="hint" style="margin:0">${d.guess ? '状态为推断 · ' : ''}${fmtAgo(d.lastActivity, now)}活跃</span></div>
       <div class="btns"><button class="btn" data-do="rename">改名</button>${resume ? `<button class="btn" data-do="copy" data-text="${esc(resume)}">复制恢复命令</button>` : ''}<button class="btn" data-do="filter" data-project="${esc(d.project)}">只看这个项目</button></div>
+      ${this.errorContextHtml()}
       ${this.taskCardHtml(d)}${this.turnSummaryHtml(d)}
       <div class="kv"><span>项目</span><b>${esc(d.project)}</b><span>目录</span><code>${esc(d.cwd || '—')}</code>
       <span>模型</span><code>${esc(d.model || '—')}</code><span>权限模式</span><code>${esc(d.permissionMode || '—')}</code>
@@ -319,13 +372,21 @@ export class Hud {
     if (d.subagents?.length) h += `<div class="box"><b>子代理 ${d.subagents.length} 个</b>${d.subagents.map((s) => `<br>· ${esc(s.label)} · ${fmtDur(now - s.since)}`).join('')}</div>`;
     if (d.lastError) h += `<div class="box err" id="error-detail"><b>最近错误 · ${fmtClock(d.lastError.ts)}</b><br>${esc(d.lastError.text || d.lastError.label || '暂无错误详情')}<br>存在执行错误，建议查看错误详情；历史错误不代表当前仍失败。</div>`;
     if (d.lastPrompt) h += `<h4>最近一次提问</h4><div class="box">${esc(d.lastPrompt)}</div>`;
-    h += `<h4>今日 Agent / 项目统计</h4><div class="hint">同一 Agent 在此项目的所有会话合计，与本轮摘要分开。</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>轮次</span></div><div><b>${t.tools || 0}</b><span>工具调用</span></div><div><b>${t.errors || 0}</b><span>出错</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
+    h += `<h4>${this.demo ? '本次演示统计' : '今日 Agent / 项目统计'}</h4><div class="hint">同一 Agent 在此项目的所有会话合计，与本轮摘要分开。</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>轮次</span></div><div><b>${t.tools || 0}</b><span>工具调用</span></div><div><b>${t.errors || 0}</b><span>出错</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
     if (d.tokens) h += `<div class="hint">本会话累计 tokens：${fmtNum(d.tokens)}</div>`;
     if (d.tools?.length) {
       h += `<h4>工具耗时</h4><table><tr><th>工具</th><th class="num">次数</th><th class="num">平均</th><th class="num">最长</th><th class="num">出错</th></tr>${d.tools.slice(0, 12).map((x) => `<tr><td>${esc(x.tool)}</td><td class="num">${x.n}</td><td class="num">${fmtDur(x.avg)}</td><td class="num">${fmtDur(x.max)}</td><td class="num">${x.errors || ''}</td></tr>`).join('')}</table>`;
     }
     h += `<h4>时间线</h4>${this.eventsHtml([...(d.timeline || [])].reverse(), true)}`;
     return h;
+  }
+
+  errorContextHtml() {
+    if (!this.errorTarget) return '';
+    const ev = this.errorContext;
+    return `<section class="error-focus box err" tabindex="-1" aria-label="提醒关联的错误"><b>提醒关联的错误</b>
+      ${ev?.isError ? `<div class="hint">${esc(new Date(ev.ts).toLocaleString())} · ${esc(ev.tool || '运行')}</div><p>${esc(ev.errorText || ev.label || '暂无错误详情')}</p>${ev.label && ev.errorText ? `<div>${esc(ev.label)}</div>` : ''}` : `<p>${ev?.unavailable ? '暂时无法读取关联错误，请稍后重新打开提醒。' : '原错误已超出事件保留范围，或服务重启后记录已变化。暂无对应记录。'}</p>`}
+      <button class="btn" data-do="overview">返回任务概览</button></section>`;
   }
 
   taskCardHtml(d) {
@@ -379,7 +440,7 @@ export class Hud {
     if (!r.data) return h + '<div class="empty-tip">加载中…</div>';
     const metric = r.metric;
     const val = (b) => (b?.[metric] || 0);
-    const agents = Object.keys(AGENT);
+    const agents = this.snap?.agents?.map((a) => a.id) || Object.keys(AGENT);
     const max = Math.max(1, ...r.data.map((d) => agents.reduce((s, a) => s + val(d.byAgent?.[a]), 0)));
     const W = 380, H = 160, pad = 22, bw = (W - pad) / r.data.length;
     let bars = '';
@@ -447,6 +508,7 @@ export class Hud {
   }
 
   dispatchHtml() {
+    if (this.demo) return '<h3>演示模式</h3><div class="box">演示不会派发真实任务。请先退出演示，再使用派单。</div>';
     const ps = this.projects || [];
     return `<h3>派单</h3><div class="hint">在一个已有项目目录里启动无头 agent（<code class="mono">claude -p</code> / <code class="mono">codex exec</code>），跑完自动退出，进度会出现在小镇里。它拿到的权限和你在终端里直接运行一样。</div>
       <form class="form"><label>交给谁</label><div class="seg" id="dispatch-agent">${Object.keys(AGENT).filter((a) => AGENT[a].resume).map((a, i) => `<button type="button" data-agent-pick="${a}" class="${i ? '' : 'on'}">${esc(AGENT[a].name)}</button>`).join('')}</div>
@@ -492,6 +554,7 @@ export class Hud {
   }
 
   agentsHtml() {
+    if (this.demo) return '<h3>演示模式</h3><div class="box">这里只展示模拟 Agent。退出演示后可管理真实 Agent。</div>';
     const list = this.detected;
     const known = new Set((list || []).map((a) => a.id));
     const added = Object.entries(AGENT).filter(([id]) => !known.has(id));
@@ -545,7 +608,7 @@ export class Hud {
   eventsHtml(list, inDetail) {
     if (!list.length) return '<div class="empty-tip">还没有事件，agent 一干活这里就会滚动起来</div>';
     const names = new Map((this.snap?.sessions || []).map((s) => [s.id, displayTitle(s)]));
-    return `${inDetail ? '' : '<h3>实时事件</h3><div class="hint">最近 200 条，点一条看对应会话。</div>'}<ul class="tl">${list.map((ev) => `<li${inDetail ? '' : ` data-sid="${esc(ev.sid)}" style="cursor:pointer"`}><time>${fmtClock(ev.ts)}</time><i class="ic" style="background:${eventColor(ev)}"></i>
+    return `${inDetail ? '' : '<h3>实时事件</h3><div class="hint">最近 200 条，点击错误可直达关联记录。</div>'}<ul class="tl">${list.map((ev) => `<li${inDetail ? '' : ` data-sid="${esc(ev.sid)}"${ev.isError ? ` data-event-target="${esc(JSON.stringify({ seq: ev.seq, ts: ev.ts, toolId: ev.toolId }))}"` : ''} style="cursor:pointer"`}><time>${fmtClock(ev.ts)}</time><i class="ic" style="background:${eventColor(ev)}"></i>
       <div class="tx${ev.isError ? ' err' : ''}">${inDetail ? '' : `<span class="who">${esc(AGENT[ev.agent]?.name || ev.agent)} · ${esc(names.get(ev.sid) || ev.project)}：</span>`}${esc(eventText(ev))}</div></li>`).join('')}</ul>`;
   }
 
@@ -559,6 +622,9 @@ export class Hud {
     const pick = t.closest('[data-agent-pick]');
     if (pick) { for (const b of pick.parentElement.children) b.classList.toggle('on', b === pick); return; }
     const act = t.closest('[data-do]');
+    if (act?.dataset.do === 'overview') {
+      this.errorTarget = null; this.errorContext = undefined; this.renderTab(); $('drawer-body').scrollTop = 0; return;
+    }
     if (act?.dataset.do === 'rename' && this.detail) {
       const name = prompt('给这个会话起个好认的名字（只存在本机浏览器，留空恢复原名）', displayTitle(this.detail));
       if (name !== null) { rename(this.detail.id, name.trim()); this.html = {}; this.renderSessions(); this.renderTab(); }
@@ -566,20 +632,21 @@ export class Hud {
       navigator.clipboard?.writeText(act.dataset.text).then(() => { act.textContent = '已复制'; setTimeout(() => (act.textContent = '复制恢复命令'), 1500); });
     } else if (act?.dataset.do === 'filter') this.setFilter({ project: act.dataset.project });
     const ev = t.closest('li[data-sid]');
-    if (ev) this.openDetail(ev.dataset.sid);
+    if (ev) this.openDetail(ev.dataset.sid, ev.dataset.eventTarget ? JSON.parse(ev.dataset.eventTarget) : null);
   }
 
   // ---------- 提示 ----------
-  toast({ kind, title, body, sid }) {
+  toast({ kind, title, body, sid, target, guess }) {
     const key = `${kind}:${sid}:${title}`;
     const now = Date.now();
     if (now - (this.toastsShown.get(key) || 0) < 3000) return;
     this.toastsShown.set(key, now);
     const color = kind === 'wait' ? STATUS.waiting.color : kind === 'done' ? STATUS.done.color : kind === 'error' ? '#d64541' : kind === 'stalled' ? STATUS.stalled.color : '#3b7ddd';
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = `toast${guess ? ' low-priority' : ''}`;
     el.style.setProperty('--c', color);
     if (sid) { el.dataset.sid = sid; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${title}，打开会话详情`); }
+    if (target) el.dataset.eventTarget = JSON.stringify(target);
     el.innerHTML = `<b>${esc(title)}</b>${body ? `<span>${esc(body)}</span>` : ''}`;
     const box = $('toasts');
     box.prepend(el);

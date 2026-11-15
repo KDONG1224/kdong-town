@@ -71,12 +71,13 @@ npm run hooks:install    # 卸载：npm run hooks:uninstall
 此版本基于上述开源项目的完整源码进行轻量迭代，保留原 3D 场景和技术栈。
 
 - **任务卡片**：在会话详情中显示本轮目标、当前动作、状态解释和操作建议。测试动作只在有明确命令证据时展示，不提供推测的完成百分比。
-- **提醒证据**：区分“已确认等待”“疑似等待”和“长时间无活动”；站内提示、声音和系统通知共用 60 秒冷却。点击提醒直达会话；声音和系统通知继续默认关闭。
+- **提醒证据**：区分“已确认等待”“疑似等待”和“长时间无活动”；共用 60 秒冷却。疑似等待仅发轻量站内提示。点击错误提醒直达对应错误记录；声音和系统通知继续默认关闭。
 - **本轮执行摘要**：记录最近一轮的时间、工具调用与错误、结束/中断信息和最后动作；数据缺失时显示“暂无记录”或“已观测”。本轮结束不等于任务成功，摘要不包含会话累计 Token。
+- **一键演示**：会话面板点击“体验演示”，约 24 秒自动播放完整流程；可重新演示或退出。演示的场景、会话、统计、报表、事件流均与真实会话隔离，不执行真实命令。
 
 ![本轮执行摘要（全部为模拟数据）](docs/screenshots/task-summary.png)
 
-更多截图：[工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
+更多截图：[一键演示](docs/screenshots/demo-mode.png) · [错误定位](docs/screenshots/error-location.png) · [演示复盘](docs/screenshots/demo-recap.png) · [工作中](docs/screenshots/task-working.png) · [明确等待](docs/screenshots/task-waiting.png) · [疑似等待](docs/screenshots/task-suspected.png) · [夜间](docs/screenshots/task-night.png)。截图为本机实际运行页面，内容均为模拟事件。
 
 ### Windows 安装与运行（PowerShell）
 
@@ -101,14 +102,18 @@ npm start
 
 此时访问 `http://localhost:4320`。服务仍只监听 `127.0.0.1`，Host / Origin 检查及派单目录限制均保留。端口被占用时可更换端口或先停止先前启动的服务。
 
-Windows 的日志目录默认是 `%USERPROFILE%\.codex\sessions` 和 `%USERPROFILE%\.claude\projects`。无日志时页面显示空状态；可在另一个 PowerShell 窗口运行演示：
+Windows 的日志目录默认是 `%USERPROFILE%\.codex\sessions` 和 `%USERPROFILE%\.claude\projects`。无日志时页面显示空状态。演示无需终端操作：点击左侧“体验演示”，或直接访问 [演示入口](http://localhost:4317/?demo=1)。也可以在另一个 PowerShell 窗口启动同一个演示：
 
 ```powershell
 cd 'D:\agent town\agent-town-main'
 npm run demo
 ```
 
-演示只用 `/api/ingest` 发送标有“【模拟】”的事件，**不会执行真实命令或启动 Agent**。约 9 秒演示读文件、修改、测试、明确等待与结束，随后生成疑似等待、无活动、中断和退出示例。点击“演示 Agent”筛选；退出示例需勾选“显示休眠”。自定义端口时，也要在演示窗口设置相同的 `$env:PORT`。模拟数据仅在内存中，重启服务即清除。
+演示通过本机 `POST /api/demo` 启动独立内存 Store，约 24 秒展示阅读、修改、测试、明确等待、报错、修正和结束。**不会执行真实命令或启动 Agent**。刷新页面会继续当前演示；“重新演示”会清空上一轮模拟记录，“退出”立即恢复真实视图。多个演示页共享服务器上的当前演示轮次；任一页面重播都会重置该模拟轮次，但不影响真实日志采集。自定义端口时，在命令行演示窗口设置相同的 `$env:PORT`。重启服务会清除模拟数据。
+
+演示查询复用 `/api/state`、`/api/session/:id`、`/api/events`、`/api/report`、`/api/stream`，使用 `mode=demo` 选择隔离数据源。演示下不展示真实项目、派单记录和 Agent 配置，派单、添加/删除 Agent、通用写入等操作会被服务端拒绝。退出演示后保留原本的派单权限限制。
+
+点击红色错误提醒后，详情中会展开带时间和工具名的关联错误，并自动滚动、聚焦到该记录。即使最近错误已经变化，也不会跳错；记录超过事件保留范围或服务重启后无法匹配时，会明确显示“暂无对应记录”。
 
 原有派单功能需要 Claude Code / Codex CLI 已安装、可从服务进程的 PATH 找到，且项目目录已在会话日志中出现。派单会启动真实 Agent；演示脚本和测试不启动真实 Agent。原有定时任务读取 crontab / launchd，Windows 没有这些来源时显示空列表，不会读取 Windows 任务计划程序。可选 hooks 安装会更改用户配置，建议确认 CLI 的 hook 格式兼容后再使用；无需安装 hooks 也可读取日志。
 

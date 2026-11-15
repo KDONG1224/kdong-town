@@ -34,9 +34,14 @@
     <aside class="left card" id="left">
       <div class="left-head">
         <b>会话</b>
+        <button class="btn demo-entry" data-demo-action="start">体验演示</button>
         <span class="filter" id="filter" hidden></span>
         <label class="switch"><input type="checkbox" id="show-sleep"><span>显示休眠</span></label>
       </div>
+      <section class="demo-banner" id="demo-banner" hidden aria-label="演示模式">
+        <div class="row"><b>演示模式 · 仅模拟数据</b><button class="btn" data-demo-action="restart">重新演示</button><button class="btn" data-demo-action="exit">退出</button></div>
+        <p id="demo-stage" aria-live="polite"></p><small>约 24 秒自动演示，不会执行真实命令。</small>
+      </section>
       <div class="sessions" id="sessions"></div>
       <div class="sec-title">定时任务 <a href="#" data-tab="schedule">全部</a></div>
       <div class="sched-mini" id="sched-mini"></div>

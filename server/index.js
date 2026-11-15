@@ -11,6 +11,7 @@ import { listSchedules } from './schedule.js';
 import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.js';
 import { getWeather } from './weather.js';
 import { dispatch, listJobs } from './dispatch.js';
+import { Demo } from './demo.js';
 
 const PORT = +(process.env.PORT || 4317);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +23,7 @@ const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
 const store = new Store();
+const demo = new Demo();
 const tailer = new Tailer();
 // 日志适配器：每个都实现 poll()，新增一种 agent 日志就在这里加一个
 const sources = [new ClaudeSource(store, tailer), new CodexSource(store, tailer)];
@@ -44,16 +46,18 @@ setInterval(async () => {
 setInterval(() => store.prune(), 10 * 60e3);
 
 // SSE：事件即时推送，状态快照最多每秒一次
-const clients = new Set();
+const clients = new Map(); // response -> 是否为演示数据流
 store.listeners.add((ev) => broadcast('event', ev));
+demo.listeners.add((ev) => broadcast('event', ev, true));
 setInterval(() => {
   if (!clients.size) return;
   broadcast('state', store.snapshot());
+  if ([...clients.values()].some(Boolean)) broadcast('state', demo.snapshot(), true);
 }, 1000);
-setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 20e3);
-function broadcast(type, data) {
+setInterval(() => { for (const res of clients.keys()) res.write(': ping\n\n'); }, 20e3);
+function broadcast(type, data, isDemo = false) {
   const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const res of clients) res.write(msg);
+  for (const [res, mode] of clients) if (mode === isDemo) res.write(msg);
 }
 
 const json = (res, data, code = 200) => {
@@ -88,12 +92,20 @@ const server = http.createServer(async (req, res) => {
   if (!HOSTS.has(req.headers.host)) return json(res, { error: 'bad host' }, 403);
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
+  const isDemo = url.searchParams.get('mode') === 'demo';
+  const activeStore = isDemo ? demo.store : store;
   try {
     if (req.method === 'POST') {
       // hook 脚本不带 Origin；浏览器请求必须来自本页面
       const origin = req.headers.origin;
       if (origin && !ORIGINS.has(origin)) return json(res, { error: 'bad origin' }, 403);
       const body = await readBody(req);
+      if (p === '/api/demo') {
+        if (!['start', 'ensure'].includes(body.action)) return json(res, { error: '未知演示操作' }, 400);
+        return json(res, body.action === 'start' || !demo.sid ? demo.start() : demo.snapshot());
+      }
+      // 演示视图不允许向真实数据或真实 Agent 写入；权限检查仍在原入口执行。
+      if (isDemo) return json(res, { error: '演示模式不会执行真实操作，请先退出演示' }, 403);
       const hm = p.match(/^\/hook\/([^/]+)$/);
       if (hm && AGENT_ID.test(hm[1])) return json(res, { ok: applyHook(store, hm[1], body) });
       if (p === '/api/ingest') return json(res, { accepted: ingest(store, body) });
@@ -109,27 +121,32 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      res.write(`event: state\ndata: ${JSON.stringify(store.snapshot())}\n\n`);
-      clients.add(res);
+      res.write(`event: state\ndata: ${JSON.stringify(isDemo ? demo.snapshot() : store.snapshot())}\n\n`);
+      clients.set(res, isDemo);
       req.on('close', () => clients.delete(res));
       return;
     }
-    if (p === '/api/state') return json(res, store.snapshot());
-    if (p === '/api/agents/detect') return json(res, detectAgents(store));
-    if (p === '/api/events') return json(res, store.events(+url.searchParams.get('since') || 0, url.searchParams.get('sid') || undefined));
+    if (p === '/api/state') return json(res, isDemo ? demo.snapshot() : store.snapshot());
+    if (p === '/api/agents/detect') return json(res, isDemo ? [] : detectAgents(store));
+    if (p === '/api/events') {
+      let events = activeStore.events(+url.searchParams.get('since') || 0, url.searchParams.get('sid') || undefined);
+      if (url.searchParams.has('seq')) events = events.filter((e) => e.seq === +url.searchParams.get('seq'));
+      return json(res, events);
+    }
     if (p.startsWith('/api/session/')) {
-      const d = store.sessionDetail(decodeURIComponent(p.slice(13)));
+      const d = activeStore.sessionDetail(decodeURIComponent(p.slice(13)));
       return d ? json(res, d) : json(res, { error: 'not found' }, 404);
     }
-    if (p === '/api/report') return json(res, store.report(Math.min(31, +url.searchParams.get('days') || 7)));
-    if (p === '/api/schedule') return json(res, await listSchedules());
+    if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
+    if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
     if (p === '/api/weather') return json(res, await getWeather());
     if (p === '/api/projects') {
+      if (isDemo) return json(res, []);
       const map = new Map();
       for (const s of store.sessions.values()) if (s.cwd && (!map.has(s.cwd) || map.get(s.cwd) < s.lastActivity)) map.set(s.cwd, s.lastActivity);
       return json(res, [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([cwd, last]) => ({ cwd, name: path.basename(cwd), last })));
     }
-    if (p === '/api/jobs') return json(res, listJobs());
+    if (p === '/api/jobs') return json(res, isDemo ? [] : listJobs());
 
     if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE);
     return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC);

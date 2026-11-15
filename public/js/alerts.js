@@ -46,8 +46,11 @@ export const alerts = {
     // 确认等待可立即升级疑似等待，三种通知渠道共用去重结果。
     if (!this.cooldown.allow(sid, kind === 'wait' ? `wait:${guess ? 'suspected' : 'confirmed'}` : kind)) return false;
     toast(message);
-    this.play(kind === 'stalled' ? 'wait' : kind);
-    this.push(title, body, `${kind}:${sid}`, sid, open);
+    // 推测等待只显示轻提示，不响铃或发送系统通知。
+    if (!(kind === 'wait' && guess)) {
+      this.play(kind === 'stalled' ? 'wait' : kind);
+      this.push(title, body, `${kind}:${sid}`, sid, (id) => open(id, message.target));
+    }
     return true;
   },
 

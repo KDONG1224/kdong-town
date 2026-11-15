@@ -71,8 +71,19 @@ a { color: var(--accent); text-decoration: none; }
 
 /* ---------- 左侧会话面板 ---------- */
 .left { position: absolute; top: 92px; left: 16px; bottom: 88px; width: 320px; display: flex; flex-direction: column; padding: 12px 0 10px; overflow: hidden; }
-.left-head { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px; }
+.left-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 14px 8px; }
 .left-head b { font-size: 14px; }
+.demo-entry { padding: 3px 7px; color: var(--accent); white-space: nowrap; }
+.demo-banner { margin: 0 12px 8px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 10px; background: var(--soft); font-size: 12px; }
+.demo-banner .row { gap: 5px; }
+.demo-banner .row b { flex: 1; color: var(--accent); font-size: 11px; }
+.demo-banner .btn { padding: 3px 6px; font-size: 11px; }
+.demo-banner p { margin: 7px 0 2px; font-weight: 600; }
+.demo-banner small { color: var(--muted); font-size: 11px; }
+.error-focus { border: 2px solid #d64541; outline: none; }
+.error-focus p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.error-focus .btn { margin-top: 8px; }
+.toast.low-priority { border-left-color: var(--muted); }
 .filter { display: inline-flex; align-items: center; gap: 4px; background: var(--soft); border-radius: 999px; padding: 1px 4px 1px 9px; font-size: 12px; max-width: 130px; }
 .filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter button { border: 0; background: none; padding: 0 4px; color: var(--muted); font-size: 14px; line-height: 1; }

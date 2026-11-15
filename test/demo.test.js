@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Demo } from '../server/demo.js';
+import { Store } from '../server/store.js';
+
+function fixture() {
+  let now = Date.now();
+  const initial = now, queue = [];
+  const demo = new Demo({ now: () => now, schedule: (fn, ms) => { const item = { fn, ms }; queue.push(item); return item; }, cancel: (item) => item.cancelled = true });
+  return { demo, queue, advance: (item) => { now = initial + item.ms; if (!item.cancelled) item.fn(); } };
+}
+
+test('独立演示复用 Store：真实数据不变，完整流程形成事实摘要', () => {
+  const real = new Store(); real.apply({ sid: 'real', agent: 'codex', kind: 'turnStart', prompt: '真实任务' });
+  const before = JSON.stringify(real.snapshot());
+  const { demo, queue, advance } = fixture();
+  const start = demo.start();
+  assert.deepEqual(start.agents.map((a) => a.id), ['demo']);
+  assert.equal(start.sessions.length, 1); assert.equal(start.sessions[0].status, 'working');
+  for (const item of queue) advance(item);
+  const summary = demo.store.sessionDetail(start.demo.sid).turnSummary;
+  assert.equal(summary.toolCalls, 5); assert.equal(summary.toolErrors, 1);
+  assert.equal(summary.durationMs, 24000); assert.equal(summary.outcome, 'ended');
+  assert.equal(demo.snapshot().demo.running, false);
+  assert.equal(real.sessions.size, 1); assert.equal(real.sessions.get('real').lastPrompt, '真实任务');
+  assert.equal(JSON.parse(before).today.total.tools, real.snapshot().today.total.tools);
+  demo.dispose();
+});
+
+test('重新演示取消旧定时器，旧回调不会写入新轮次', () => {
+  const { demo, queue } = fixture();
+  const first = demo.start(), old = [...queue];
+  const next = demo.start();
+  assert.notEqual(first.demo.sid, next.demo.sid);
+  assert.equal(old.every((x) => x.cancelled), true);
+  for (const timer of old) timer.fn();
+  assert.equal(demo.store.sessions.size, 1);
+  assert.equal(demo.snapshot().demo.stage, '阅读项目文件');
+  assert.equal(demo.store.sessionDetail(next.demo.sid).turnSummary.toolCalls, 1);
+  demo.dispose();
+});

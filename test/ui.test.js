@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AlertCooldown, alerts } from '../public/js/alerts.js';
-import { stateInfo, toolAction, currentAction } from '../public/js/task.js';
+import { stateInfo, toolAction, currentAction, matchesError } from '../public/js/task.js';
 import { Hud } from '../public/js/hud.js';
 
 test('工具动作只在有明确测试证据时标为测试', () => {
@@ -54,4 +54,38 @@ test('无数据、未知状态、HTML 输入均能安全展示', () => {
   hud.detail = { id: 'empty', status: 'idle', timeline: [] };
   assert.doesNotThrow(() => hud.detailHtml());
   assert.doesNotMatch(hud.taskCardHtml({}), /progress|\d+%/);
+});
+
+test('疑似等待只发站内提示，明确等待升级后才使用声音与系统通知', () => {
+  const saved = { cooldown: alerts.cooldown, play: alerts.play, push: alerts.push };
+  let toast = 0, play = 0, push = 0;
+  try {
+    alerts.cooldown = new AlertCooldown(); alerts.play = () => play++; alerts.push = () => push++;
+    alerts.send({ sid: 's', kind: 'wait', guess: true }, { toast: () => toast++, open: () => {} });
+    assert.deepEqual([toast, play, push], [1, 0, 0]);
+    alerts.send({ sid: 's', kind: 'wait', guess: false }, { toast: () => toast++, open: () => {} });
+    assert.deepEqual([toast, play, push], [2, 1, 1]);
+  } finally { Object.assign(alerts, saved); }
+});
+
+test('错误定位同时核对序号、时间与工具，过期记录不替换成最近错误', () => {
+  const target = { seq: 12, ts: 1000, toolId: 't' };
+  assert.equal(matchesError({ ...target, isError: true }, target), true);
+  for (const delta of [{ seq: 13 }, { ts: 2000 }, { toolId: 'different' }, { isError: false }]) assert.equal(matchesError({ ...target, isError: true, ...delta }, target), false);
+  const hud = Object.create(Hud.prototype); hud.errorTarget = target; hud.errorContext = null;
+  assert.match(hud.errorContextHtml(), /暂无对应记录/);
+  hud.errorContext = { ...target, isError: true, errorText: '<b>所选错误</b>' };
+  assert.match(hud.errorContextHtml(), /&lt;b&gt;所选错误/);
+});
+
+test('系统提醒保留关联错误目标，点击回调不会丢失', () => {
+  const saved = { cooldown: alerts.cooldown, play: alerts.play, push: alerts.push };
+  const target = { seq: 42, ts: 1000 };
+  let opened;
+  try {
+    alerts.cooldown = new AlertCooldown(); alerts.play = () => {};
+    alerts.push = (title, body, tag, sid, open) => open(sid);
+    alerts.send({ sid: 's', kind: 'error', target }, { toast: () => {}, open: (sid, event) => opened = { sid, event } });
+    assert.deepEqual(opened, { sid: 's', event: target });
+  } finally { Object.assign(alerts, saved); }
 });
