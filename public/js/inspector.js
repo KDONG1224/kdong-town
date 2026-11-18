@@ -10,12 +10,14 @@ export function inspectorSessions(snap, { mode, agent, project }) {
 const when = (ts) => ts == null ? '暂无时间记录' : new Date(ts).toLocaleString();
 
 export class Inspector {
-  constructor({ onOpen } = {}) {
+  constructor({ onOpen, onCollaborate } = {}) {
     this.onOpen = onOpen;
     this.root = document.getElementById('inspector');
     this.body = document.getElementById('inspector-body');
     this.title = document.getElementById('inspector-title');
     this.select = document.getElementById('inspector-session');
+    this.collaborate = document.getElementById('inspector-collaborate');
+    this.collaborate.addEventListener('click', () => onCollaborate?.(this.sid));
     this.context = null;
     this.snap = null;
     this.epoch = 0;
@@ -83,6 +85,7 @@ export class Inspector {
 
   choose(sid) {
     this.sid = sid;
+    this.collaborate.disabled = !this.snap?.sessions.find((s) => s.id === sid)?.cwd;
     this.epoch++;
     this.messages = [];
     this.page = null;

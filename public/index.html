@@ -106,8 +106,41 @@
     <div class="inspector-content panel-content" id="inspector-content">
     <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="关闭中央面板">×</button></header>
     <p class="inspector-description" id="inspector-description"></p>
-    <div class="inspector-picker"><label for="inspector-session">会话</label><select id="inspector-session"></select><span id="inspector-count"></span></div>
+    <div class="inspector-picker"><label for="inspector-session">会话</label><select id="inspector-session"></select><button class="btn" id="inspector-collaborate" disabled>发起协作</button><span id="inspector-count"></span></div>
     <div class="inspector-body" id="inspector-body"></div>
+    </div>
+  </section>
+  <section class="center-inspector collaboration card" id="collaboration" data-panel="协作台" role="dialog" aria-modal="false" aria-labelledby="collab-title" hidden>
+    <div class="inspector-content panel-content" id="collab-content">
+      <header class="inspector-header"><h2 id="collab-title" tabindex="-1">协作台</h2><button class="btn" id="collab-close" aria-label="关闭协作台">×</button></header>
+      <div class="inspector-picker"><label for="collab-source">来源会话</label><select id="collab-source"></select></div>
+      <div class="inspector-body">
+        <div id="collab-status" class="collab-status" role="status"></div>
+        <div id="collab-workspace" hidden>
+          <p class="collab-scope" id="collab-scope"></p>
+          <details class="collab-block" id="collab-memory-block">
+            <summary>共享记忆 <span id="collab-revision"></span></summary>
+            <label class="collab-field" for="collab-memory">项目约定、已确认的结论和下一步</label>
+            <textarea id="collab-memory" rows="4" maxlength="8000" placeholder="例如：登录接口保持兼容，空密码由前端拦截。"></textarea>
+            <div class="collab-actions"><button class="btn" id="collab-save">保存记忆</button><button class="btn" id="collab-reload" hidden>载入已保存版本</button></div>
+          </details>
+          <form class="collab-block" id="collab-form">
+            <div class="collab-actions"><label for="collab-target">交给</label><select id="collab-target"><option value="codex">Codex</option><option value="claude">Claude Code</option></select><small id="collab-capability"></small></div>
+            <label class="collab-field" for="collab-instruction">本次任务</label>
+            <textarea id="collab-instruction" rows="2" maxlength="4000" required placeholder="例如：检查这项方案遗漏了哪些边界情况。"></textarea>
+            <label class="collab-field collab-check"><input type="checkbox" id="collab-recent"> 附上来源会话的最近 6 条公开消息</label>
+            <div class="collab-actions" id="collab-parent" hidden><span id="collab-parent-text"></span><button class="btn" type="button" id="collab-unlink">移除</button></div>
+            <button class="btn collab-primary" id="collab-prepare" type="submit">预览交接</button>
+          </form>
+          <section class="collab-block" id="collab-preview" aria-label="发送前预览" hidden>
+            <b id="collab-preview-title" tabindex="-1"></b>
+            <pre class="collab-text" id="collab-prompt"></pre>
+            <button class="btn collab-primary" id="collab-send">确认发送</button>
+          </section>
+          <h3 class="collab-history-title">交接记录</h3>
+          <div id="collab-history"></div>
+        </div>
+      </div>
     </div>
   </section>
   <div class="tooltip" id="tooltip" hidden></div>

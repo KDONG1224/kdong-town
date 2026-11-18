@@ -7,6 +7,7 @@ import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
+import { CollaborationPanel } from './collaboration.js';
 import { PanelControls } from './panels.js';
 import { townAudio } from './audio.js';
 import { alerts, AlertCooldown, completedTurn } from './alerts.js';
@@ -125,7 +126,23 @@ const hud = new Hud({
     }
   },
 });
-const inspector = new Inspector({ onOpen: () => { document.getElementById('audio-panel').hidden = true; onAction('showDetail'); stopTour(); hud.closeDrawer(); } });
+function openCenterPanel() {
+  document.getElementById('audio-panel').hidden = true;
+  onAction('showDetail');
+  stopTour();
+  hud.closeDrawer();
+}
+const inspector = new Inspector({
+  onOpen: () => { collaboration.close(); openCenterPanel(); },
+  onCollaborate: (sid) => collaboration.open(sid, document.querySelector('[data-act="collaborate"]')),
+});
+const collaboration = new CollaborationPanel({
+  onOpen: () => { inspector.close(); openCenterPanel(); },
+  onResult: (sid) => {
+    const session = snap?.sessions.find((s) => s.id === sid);
+    if (session) inspector.openWorkshop(session.agent, session.project, sid);
+  },
+});
 const panels = new PanelControls({ onLayout: () => { frame(); kick(); } });
 hud.showSleep = prefs.showSleep;
 document.getElementById('show-sleep').checked = prefs.showSleep;
@@ -169,6 +186,7 @@ function onState(s) {
   const newDemoRun = s.mode === 'demo' && currentRun !== s.demo.run;
   if (newDemoRun) {
     inspector.close();
+    collaboration.close();
     currentRun = s.demo.run;
     hud.resetView();
     parcels.clear(); parcels.seeded = false;
@@ -177,6 +195,7 @@ function onState(s) {
   }
   snap = s;
   inspector.setState(s);
+  collaboration.setState(s);
   hud.setDemo(s.demo || null, modeBusy);
   setAgents(s.agents);
   // 被移除的 agent：街区、角色、包裹一起收走
@@ -288,6 +307,7 @@ async function switchMode(toDemo, action = 'start') {
     const initial = toDemo ? await postJSON('/api/demo', { action }) : await getJSON('/api/state', { demo: false });
     stream?.close();
     inspector.close();
+    collaboration.close();
     stopReplay(); stopTour();
     parcels.clear(); parcels.seeded = false;
     setApiMode(toDemo);
@@ -303,7 +323,12 @@ async function switchMode(toDemo, action = 'start') {
     if (!toDemo) home();
     hud.setSchedule([]);
     loadSchedule();
-    stream = connect({ onState: (s) => { if (epoch === modeEpoch) onState(s); }, onEvent: (e) => { if (epoch === modeEpoch) onEvent(e); }, onStatus: (ok) => { if (epoch === modeEpoch) hud.setLive(ok); } });
+    stream = connect({
+      onState: (s) => { if (epoch === modeEpoch) onState(s); },
+      onEvent: (e) => { if (epoch === modeEpoch) onEvent(e); },
+      onStatus: (ok) => { if (epoch === modeEpoch) hud.setLive(ok); },
+      onCollaboration: () => collaboration.refresh(),
+    });
   } finally { modeBusy = false; hud.setDemo(snap?.demo || null); }
 }
 parcels.onShip = (agent) => { alerts.play('pop'); actors[agent]?.hop(); };
@@ -417,6 +442,7 @@ controls.addEventListener('start', () => { stopTour(); tween = null; });
 
 // 鱼缸模式：隐藏所有面板，缓慢自转，适合挂在副屏
 function setTank(on) {
+  if (on) collaboration.close();
   document.body.classList.toggle('tank', on);
   controls.autoRotate = on;
   controls.autoRotateSpeed = 0.4;
@@ -478,6 +504,10 @@ async function onAction(act, value) {
     return;
   }
   switch (act) {
+    case 'collaborate':
+      if (collaboration.root.hidden) collaboration.open(hud.sid);
+      else collaboration.close();
+      break;
     case 'showDetail': prefs.panel = true; if (document.body.classList.contains('tank')) setTank(false); break;
     case 'home': stopTour(); home(); break;
     case 'rotL': orbit(-45); break;
@@ -502,7 +532,7 @@ async function onAction(act, value) {
     case 'audio': {
       const panel = document.getElementById('audio-panel');
       panel.hidden = !panel.hidden;
-      if (!panel.hidden) { inspector.close(); panels.set('audio-panel', false); }
+      if (!panel.hidden) { inspector.close(); collaboration.close(); panels.set('audio-panel', false); }
       break;
     }
     case 'notify':

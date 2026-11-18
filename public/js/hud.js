@@ -26,10 +26,11 @@ const ICONS = {
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   dispatch: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  collaborate: '<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>',
   agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>',
 };
 const TOOLS = [
-  ['home', '回到全景'], ['rotL', '左转'], ['rotR', '右转'], ['zoomIn', '放大'], ['zoomOut', '缩小'], '|',
+  ['home', '回到全景'], ['collaborate', '协作台'], ['rotL', '左转'], ['rotR', '右转'], ['zoomIn', '放大'], ['zoomOut', '缩小'], '|',
   ['labels', '名牌'], ['tour', '巡游'], ['tank', '鱼缸'], ['weather', '天气'], ['time', '昼夜'], ['quality', '画质'], '|',
   ['music', '音乐：关'], ['sound', '提示音：关'], ['audio', '音量'], ['notify', '通知'], ['replay', '回放'], ['report', '报表'], ['dispatch', '派单'], ['agents', 'agent'], ['panel', '面板'],
 ];

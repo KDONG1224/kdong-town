@@ -13,6 +13,7 @@ import { getWeather } from './weather.js';
 import { dispatch, listJobs } from './dispatch.js';
 import { Demo } from './demo.js';
 import { ConversationReader } from './conversation.js';
+import { Collaboration, CollaborationError } from './collaboration.js';
 
 const PORT = +(process.env.PORT || 4317);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,6 +50,8 @@ setInterval(() => store.prune(), 10 * 60e3);
 
 // SSE：事件即时推送，状态快照最多每秒一次
 const clients = new Map(); // response -> 是否为演示数据流
+const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
+const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
 store.listeners.add((ev) => broadcast('event', ev));
 demo.listeners.add((ev) => broadcast('event', ev, true));
 setInterval(() => {
@@ -96,6 +99,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   const isDemo = url.searchParams.get('mode') === 'demo';
   const activeStore = isDemo ? demo.store : store;
+  const activeCollaboration = isDemo ? demoCollaboration : collaboration;
   try {
     if (req.method === 'POST') {
       // hook 脚本不带 Origin；浏览器请求必须来自本页面
@@ -104,7 +108,20 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (p === '/api/demo') {
         if (!['start', 'ensure'].includes(body.action)) return json(res, { error: '未知演示操作' }, 400);
-        return json(res, body.action === 'start' || !demo.sid ? demo.start() : demo.snapshot());
+        if (body.action === 'start' || !demo.sid) {
+          const resetting = demoCollaboration.reset();
+          const initial = demo.start();
+          await resetting;
+          return json(res, initial);
+        }
+        return json(res, demo.snapshot());
+      }
+      // 演示协作只访问隔离内存；不调用真实 CLI 或写入真实共享记忆。
+      if (p.startsWith('/api/collaboration/')) {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: '无效的协作请求。' }, 400);
+        if (p === '/api/collaboration/memory') return json(res, await activeCollaboration.updateMemory(body));
+        if (p === '/api/collaboration/prepare') return json(res, await activeCollaboration.prepare(body));
+        if (p === '/api/collaboration/send') return json(res, await activeCollaboration.send(body.id));
       }
       // 演示视图不允许向真实数据或真实 Agent 写入；权限检查仍在原入口执行。
       if (isDemo) return json(res, { error: '演示模式不会执行真实操作，请先退出演示' }, 403);
@@ -129,6 +146,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/state') return json(res, isDemo ? demo.snapshot() : store.snapshot());
+    if (p === '/api/collaboration') return json(res, await activeCollaboration.view(url.searchParams.get('sid')));
     if (p === '/api/agents/detect') return json(res, isDemo ? [] : detectAgents(store));
     if (p === '/api/events') {
       let events = activeStore.events(+url.searchParams.get('since') || 0, url.searchParams.get('sid') || undefined);
@@ -161,6 +179,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE);
     return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC);
   } catch (e) {
+    if (e instanceof CollaborationError) return json(res, { error: e.message }, e.status);
     console.error(e);
     json(res, { error: String(e.message || e) }, 500);
   }
