@@ -905,3 +905,4 @@ kick();
 switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
 
 // kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
+window.__town = { camera, controls }; // kdong: 디버그(서버 캡처용)

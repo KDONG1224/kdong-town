@@ -134,6 +134,24 @@ const hitbox = (geo, pick) => {
   return m;
 };
 
+/** kdong: 구운 구역 판(한 덩어리)에서 삼각형 단위로 부품만 떼어 낸다. 면을 자르지 않고 중심이 조건에 드는 면만 통째로 가져온다 */
+const partCache = new Map();
+export function districtPart(key, pred) {
+  if (!partCache.has(key)) {
+    const src = MODELS.district.geometry, idx = src.index.array, pos = src.attributes.position.array, keep = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+      if (pred((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [n, attr] of Object.entries(src.attributes)) g.setAttribute(n, attr);
+    g.setIndex(keep);
+    g.computeBoundingSphere();
+    partCache.set(key, g);
+  }
+  return new THREE.Mesh(partCache.get(key), MODELS.district.material);
+}
+
 /** 平滑的随机起伏（值噪声），0~1：决定森林哪里密、哪里是林间空地 */
 function noise2(x, z) {
   const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi;
@@ -208,14 +226,10 @@ export class World {
       void len; void a; void road; // ponytail: 길은 구역 컨베이어가 대신함. 나무만 비켜 가게 선분 기록
       segs.push([x, z]);
     }
-    const water = new THREE.MeshBasicMaterial({ color: '#5f9fc4', toneMapped: false });
-    const bank = bakedMat(null, '#9c9686');
-    for (const [x, z, pr] of ponds) {
-      const w = new THREE.Mesh(new THREE.CircleGeometry(pr, 40).rotateX(-Math.PI / 2), water);
-      w.position.set(x, 0.05, z);
-      const b = new THREE.Mesh(new THREE.TorusGeometry(pr + 0.15, 0.35, 8, 48).rotateX(Math.PI / 2), bank);
-      b.position.set(x, 0.12, z);
-      g.add(w, b);
+    for (const [x, z] of ponds) { // kdong: 원본 구역의 연못을 면 단위로 떼어 옮김
+      const p = districtPart('pond', (px, pz) => Math.hypot(px - T.pond.x, pz - T.pond.z) < T.pond.r + 1.3);
+      p.position.set(x - T.pond.x, 0, z - T.pond.z);
+      g.add(p);
     }
     const hit = hitbox(new THREE.CylinderGeometry(R, R, 1).translate(0, 0.5, 0), { kind: 'agent', agent: 'hq' });
     g.add(hit);
@@ -230,7 +244,7 @@ export class World {
       return Math.hypot(x - t * ax, z - t * az);
     };
     this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, el,
-      blocked: (x, z) => Math.hypot(x, z) < R + 2 || segs.some(([ax, az]) => near(x, z, ax, az) < 3) || ponds.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 1.5),
+      blocked: (x, z) => Math.hypot(x, z) < R + 2 || segs.some(([ax, az]) => near(x, z, ax, az) < 3) || ponds.some(([px, pz]) => Math.hypot(x - px, z - pz) < T.pond.r + 2.5),
       plaza: { agentPos: new THREE.Vector3(0, 0.5, 0), center: new THREE.Vector3(0, 0.5, 0) } };
     this.forestKey = '';
     return this.hq;
@@ -626,17 +640,10 @@ export class District {
     const Y = new THREE.Vector3(0, 1, 0), rot = this.group.rotation.y, pos = this.group.position;
     const W = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(Y, rot).add(pos);
     const dirW = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(Y, rot);
-    // 중계소 둘레 상자만 남김: 로컬 x∈[hx-6, hx+5.2], z∈[-6, 6]
-    const hx = T.hub.x, box = [[1, 0, hx + 5], [-1, 0, -(hx - 5)], [0, 1, 5], [0, -1, 5]];
-    const planes = box.map(([nx, nz, d]) => { // 남길 쪽: n·p_local <= d
-      const n = dirW(-nx, -nz); // three: n·p + c >= 0 이 남는다
-      const p0 = W(nx * d, nz * d);
-      return new THREE.Plane(n, -n.dot(p0));
-    });
-    const m = this.baseMesh.material.clone();
-    m.userData.tint = this.baseMesh.material.userData.tint.clone(); baked.add(m);
-    m.clippingPlanes = planes;
-    this.baseMesh.material = m;
+    // 구운 판은 빼고, 중계소·쓰는 작업장 바닥만 면 단위로 떼어 붙인다
+    const hx = T.hub.x;
+    this.group.remove(this.baseMesh);
+    this.group.add(districtPart('hub', (x, z) => Math.hypot(x - hx, z - T.hub.z) < T.hub.r + 0.25));
     this.groundMesh.visible = false; // 구운 그림자(패드)가 남지 않게. 아래 무한 잔디가 보인다
     this.full.remove(this.trees);
     for (const [, s, pool] of this.lampObjs || []) { s.visible = false; pool.visible = false; }
@@ -653,6 +660,9 @@ export class District {
     for (const [slot, z] of Object.entries(used)) {
       const f = this.factories[slot];
       f.group.position.set(T.factoryX, 0, z);
+      const sz = T.slotZ[slot], pad = districtPart(`pad${slot}`, (x, zz) => x < -21.8 && Math.abs(zz - sz) < 2.95);
+      pad.position.z = z - sz;
+      this.group.add(pad);
       const start = new THREE.Vector3(T.factoryX + 3.4, T.beltY, z);
       const toHub = new THREE.Vector3(hx - start.x, 0, -z).normalize();
       const end = new THREE.Vector3(hx, T.beltY, 0).addScaledVector(toHub, -hubR);
