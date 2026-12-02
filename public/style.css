@@ -427,3 +427,6 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 
 /* kdong: 미니맵 안 씀 */
 .minimap { display: none !important; }
+/* kdong: 라벨이 카메라를 늦게 따라오며 미끄러지던 것(transform 전환) 끔 */
+.labels .pill, .labels .label { transition: none !important; }
+.labels .pill:hover { transform: none; }

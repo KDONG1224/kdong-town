@@ -193,29 +193,44 @@ export class World {
     return d;
   }
 
-  /** kdong: 가운데 원식이 본부. 둥근 단 + 4방향 길. 구역과 같은 모양의 얕은 객체를 돌려준다(AgentActor 가 씀) */
-  addHQ(meta, roads) {
+  /** kdong: 가운데 원식이 본부. 둥근 단 + 중계소까지 길 + 빈 곳의 연못. AgentActor 가 쓰는 얕은 구역 모양 객체를 돌려준다
+   *  spokes: 길이 끝나는 월드 [x, z](중계소 가장자리), ponds: [[x, z, r]] */
+  addHQ(meta, R, spokes, ponds) {
     const g = new THREE.Group();
     const full = new THREE.Group(), lod = new THREE.Group();
     g.add(full, lod);
     const stone = bakedMat(null, '#b9b4a8'), road = bakedMat(null, '#a9a294'), rim = bakedMat(null, '#8d877b');
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(10, 10.6, 0.5, 48).translate(0, 0.25, 0), stone);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(10.3, 0.22, 8, 64).rotateX(Math.PI / 2).translate(0, 0.5, 0), rim);
-    g.add(base, ring);
-    for (const [x, z] of roads) {
-      const len = Math.hypot(x, z) - 10, a = Math.atan2(x, z);
-      const r = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, len).translate(0, 0.06, 10 + len / 2), road);
-      r.rotation.y = a;
-      g.add(r);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R + 0.6, 0.5, 56).translate(0, 0.25, 0), stone));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(R + 0.3, 0.22, 8, 72).rotateX(Math.PI / 2).translate(0, 0.5, 0), rim));
+    const segs = [];
+    for (const [x, z] of spokes) {
+      const len = Math.hypot(x, z) - R, a = Math.atan2(x, z);
+      void len; void a; void road; // ponytail: 길은 구역 컨베이어가 대신함. 나무만 비켜 가게 선분 기록
+      segs.push([x, z]);
     }
-    const hit = hitbox(new THREE.CylinderGeometry(10, 10, 1).translate(0, 0.5, 0), { kind: 'agent', agent: 'hq' });
+    const water = new THREE.MeshBasicMaterial({ color: '#5f9fc4', toneMapped: false });
+    const bank = bakedMat(null, '#9c9686');
+    for (const [x, z, pr] of ponds) {
+      const w = new THREE.Mesh(new THREE.CircleGeometry(pr, 40).rotateX(-Math.PI / 2), water);
+      w.position.set(x, 0.05, z);
+      const b = new THREE.Mesh(new THREE.TorusGeometry(pr + 0.15, 0.35, 8, 48).rotateX(Math.PI / 2), bank);
+      b.position.set(x, 0.12, z);
+      g.add(w, b);
+    }
+    const hit = hitbox(new THREE.CylinderGeometry(R, R, 1).translate(0, 0.5, 0), { kind: 'agent', agent: 'hq' });
     g.add(hit);
     this.pickables.push(hit);
-    const { el, obj } = label('pill hub-pill hq-pill', `<b>${meta.name}</b><span>지휘</span>`);
+    const { el, obj } = label('pill hub-pill hq-pill', '<b></b><span>지휘</span>');
+    el.querySelector('b').textContent = meta.name;
     obj.position.set(0, 7.5, 0);
     full.add(obj);
     this.scene.add(g);
-    this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, clear: 31, el,
+    const near = (x, z, ax, az) => { // 원점→(ax,az) 선분까지 거리
+      const t = Math.max(0, Math.min(1, (x * ax + z * az) / (ax * ax + az * az)));
+      return Math.hypot(x - t * ax, z - t * az);
+    };
+    this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, el,
+      blocked: (x, z) => Math.hypot(x, z) < R + 2 || segs.some(([ax, az]) => near(x, z, ax, az) < 3) || ponds.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 1.5),
       plaza: { agentPos: new THREE.Vector3(0, 0.5, 0), center: new THREE.Vector3(0, 0.5, 0) } };
     this.forestKey = '';
     return this.hq;
@@ -269,7 +284,9 @@ export class World {
     align(this.groundMat.map, gx, gz, GROUND, GROUND, T.grassTile);
     align(this.groundMat.aoMap, gx, gz, GROUND, GROUND, MACRO);
     const W = T.island.hw + 1.5, D = T.island.hd + 1.5;
-    const ds = Object.values(this.districts).map((d) => ({ x: d.group.position.x, z: d.group.position.z, W: d.ext[0] + 1.5, D: d.ext[1] + 1.5 }));
+    const ds = Object.values(this.districts).map((d) => d.bounds
+      ? { x: (d.bounds.x0 + d.bounds.x1) / 2, z: (d.bounds.z0 + d.bounds.z1) / 2, W: (d.bounds.x1 - d.bounds.x0) / 2 + 1, D: (d.bounds.z1 - d.bounds.z0) / 2 + 1 }
+      : { x: d.group.position.x, z: d.group.position.z, W: d.ext[0] + 1.5, D: d.ext[1] + 1.5 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const im of this.trees) im.count = 0;
     let nb = 0;
@@ -288,7 +305,7 @@ export class World {
         const dens = clamp(0.3 + (noise2(x / 45, z / 45) - 0.3) * 1.8) * 0.85;
         if (keep > dens) continue;
         if (ds.some((o) => Math.abs(x - o.x) < o.W && Math.abs(z - o.z) < o.D)) continue;
-        if (this.hq && Math.hypot(x, z) < this.hq.clear) continue; // kdong: 본부 주변은 비운다
+        if (this.hq && this.hq.blocked(x, z)) continue; // kdong: 본부·길·연못 자리는 비운다
         const idx = pick < 0.08 ? 7 : pick > 0.9 ? 6 : Math.floor(pick * 6.6) % 6;
         const im = this.trees[idx];
         if (!im || im.count >= 3000 || nb >= 8000) continue;
@@ -477,7 +494,8 @@ export class District {
     this.groundMesh = new THREE.Mesh(geo, groundMat(x, z, W, D, TEX.shadow));
     this.group.add(this.groundMesh);
     // 传送带、중계소、广场等静态部분：월개网格월张烘焙贴图
-    this.group.add(MODELS.district.clone());
+    this.baseMesh = MODELS.district.clone();
+    this.group.add(this.baseMesh);
     const dome = MODELS.dome_glass.clone();
     dome.material = world.glass;
     dome.renderOrder = 2;
@@ -485,7 +503,7 @@ export class District {
     const ground = hitbox(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), { kind: 'district', agent });
     this.group.add(ground);
     world.pickables.push(ground);
-    this.full.add(forest(L.trees));
+    this.full.add((this.trees = forest(L.trees)));
 
     // 夜里路灯的光晕
     for (const [lx, ly, lz] of L.lamps) {
@@ -494,6 +512,7 @@ export class District {
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), world.poolMat);
       pool.position.set(lx, 0.06, lz);
       this.full.add(s, pool);
+      (this.lampObjs ||= []).push([lx, s, pool]);
     }
 
     // 车间：수种造型턴换，屋顶按车间号上漆，窗户亮灯表示在干活
@@ -543,7 +562,8 @@ export class District {
     hub.userData.pick = { kind: 'hub', agent };
     world.pickables.push(hub);
     this.full.add(hub);
-    const h = label('pill hub-pill', '<b>중계소</b><span>가동 0건</span>');
+    const h = label('pill hub-pill', '<b></b><span>가동 0건</span>');
+    h.el.querySelector('b').textContent = `${meta.name} 중계소`; // kdong: 구역 이름을 중계소에
     h.obj.position.set(T.hub.x, T.beltY + T.hub.r * 0.75 + 1.6, T.hub.z);
     this.full.add(h.obj);
     this.hubEl = h.el;
@@ -597,6 +617,64 @@ export class District {
     f.lampMat.color.set(info?.statusColor || '#9aa0a6');
     f.beacon.visible = !!info;
     f.status = info?.status || 'idle';
+  }
+
+  /** kdong: 구운 구역 판에서 중계소만 남기고(나머지 길·광장·패드는 잘라냄) 길을 새로 깐다.
+   *  used: {slot: z} 쓰는 작업장 자리와 새 z 위치. 컨베이어는 봇 → 중계소 → 본부(로컬 x = hqDist) 가장자리만.
+   *  소포는 중계소를 지나 본부로 들어가고, 광장 물건 자리는 본부 가장자리로 옮긴다. */
+  reshape(used, hqDist, hqR) {
+    const Y = new THREE.Vector3(0, 1, 0), rot = this.group.rotation.y, pos = this.group.position;
+    const W = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(Y, rot).add(pos);
+    const dirW = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(Y, rot);
+    // 중계소 둘레 상자만 남김: 로컬 x∈[hx-6, hx+5.2], z∈[-6, 6]
+    const hx = T.hub.x, box = [[1, 0, hx + 5], [-1, 0, -(hx - 5)], [0, 1, 5], [0, -1, 5]];
+    const planes = box.map(([nx, nz, d]) => { // 남길 쪽: n·p_local <= d
+      const n = dirW(-nx, -nz); // three: n·p + c >= 0 이 남는다
+      const p0 = W(nx * d, nz * d);
+      return new THREE.Plane(n, -n.dot(p0));
+    });
+    const m = this.baseMesh.material.clone();
+    m.userData.tint = this.baseMesh.material.userData.tint.clone(); baked.add(m);
+    m.clippingPlanes = planes;
+    this.baseMesh.material = m;
+    this.groundMesh.visible = false; // 구운 그림자(패드)가 남지 않게. 아래 무한 잔디가 보인다
+    this.full.remove(this.trees);
+    for (const [, s, pool] of this.lampObjs || []) { s.visible = false; pool.visible = false; }
+    // 컨베이어 그림
+    const beltMat = bakedMat(null, '#59606a'), railMat = bakedMat(null, '#8d939b');
+    const draw = (curve) => {
+      const n = Math.max(8, Math.round(curve.getLength() * 2));
+      const g = new THREE.TubeGeometry(curve, n, 0.55, 6, false).scale(1, 0.35, 1);
+      const belt = new THREE.Mesh(g, beltMat);
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.62, 6, false).scale(1, 0.12, 1).translate(0, -0.18, 0), railMat);
+      this.full.add(belt, rail);
+    };
+    const hubR = T.hub.r, zs = Object.values(used);
+    for (const [slot, z] of Object.entries(used)) {
+      const f = this.factories[slot];
+      f.group.position.set(T.factoryX, 0, z);
+      const start = new THREE.Vector3(T.factoryX + 3.4, T.beltY, z);
+      const toHub = new THREE.Vector3(hx - start.x, 0, -z).normalize();
+      const end = new THREE.Vector3(hx, T.beltY, 0).addScaledVector(toHub, -hubR);
+      const mid = new THREE.Vector3((start.x + end.x) / 2, T.beltY, z * 0.55);
+      const c = new THREE.CatmullRomCurve3([start, mid, end], false, 'centripetal');
+      this.belts1[slot] = { curve: c, len: c.getLength(), angle: Math.atan2(-(end.z - start.z), end.x - start.x), key: `f${slot}` };
+      draw(c);
+    }
+    const end = hqDist - hqR;
+    const c2 = new THREE.CatmullRomCurve3([new THREE.Vector3(hx + hubR, T.beltY, 0), new THREE.Vector3(end, T.beltY, 0)]);
+    this.belt2 = { curve: c2, len: c2.getLength(), angle: 0, key: 'out' };
+    draw(c2);
+    const P = this.plaza, c0 = P.center.clone(), nc = new THREE.Vector3(end + 3.2, 0, 0);
+    const mv = (v) => nc.clone().add(v.clone().sub(c0).multiplyScalar(0.55)).setY(v.y);
+    for (const k of ['bench', 'pallet', 'reject', 'agentPos']) P[k] = mv(P[k]);
+    P.center = nc.clone().setY(c0.y);
+    P.beltEnd = c2.getPointAt(1);
+    // 숲·화면 판정용 월드 범위(작업장 ~ 중계소)
+    const zm = Math.max(6, ...zs.map(Math.abs)) + 4;
+    const corners = [[T.factoryX - 6, -zm], [hx + 5.2, -zm], [T.factoryX - 6, zm], [hx + 5.2, zm]].map(([x, z]) => W(x, z));
+    this.bounds = { x0: Math.min(...corners.map((v) => v.x)), x1: Math.max(...corners.map((v) => v.x)), z0: Math.min(...corners.map((v) => v.z)), z1: Math.max(...corners.map((v) => v.z)) };
+    this.world.forestKey = '';
   }
 
   /** kdong: 안 쓰는 작업장 자리는 건물·이름표를 숨긴다 */

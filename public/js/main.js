@@ -36,6 +36,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, po
 renderer.setPixelRatio(Math.min(devicePixelRatio, prefs.hq ? 2 : 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.localClippingEnabled = true; // kdong: 구역 광장 쪽 잘라내기
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 host.appendChild(renderer.domElement);
 
@@ -87,7 +88,10 @@ const RING = [];
 for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) RING.push([i * (DISTRICT.w + GAP), j * (DISTRICT.d + GAP)]);
 RING.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 // kdong: 4구역은 본부 기준 고정 자리. 광장(로컬 +x)이 본부를 보게 돌린다
-const HQ_GAP = 66;
+const HQ_GAP = 34, HQ_R = 12; // 본부 중심~구역 중심, 본부 반지름, 구역 광장 자르는 로컬 x
+const SLOT_PICK = { 2: [2, 4], 3: [1, 3, 5], 4: [0, 2, 4, 6] }; // 봇 수 → 쓰는 작업장 자리
+const SLOT_ZS = { 2: [-6, 6], 3: [-10, 0, 10], 4: [-13.5, -4.5, 4.5, 13.5] }; // 그 자리의 새 z
+const PONDS = [[22, 22, 4.5], [-22, 22, 3.8], [22, -22, 3.8], [-22, -22, 4.5]];
 const DIRS = { n: [[0, -HQ_GAP], -Math.PI / 2], s: [[0, HQ_GAP], Math.PI / 2], e: [[HQ_GAP, 0], Math.PI], w: [[-HQ_GAP, 0], 0] };
 function placeDistrict(agent) {
   if (GROUPS[agent]?.dir) return DIRS[GROUPS[agent].dir][0];
@@ -102,15 +106,20 @@ function ensureAgent(id) {
   if (world.districts[id] || actors[id]) return;
   if (!AGENT[id]) setAgents([{ id }]);
   if (id === 'hq') { // kdong: 본부는 구역이 아니라 가운데 단 하나
-    const roads = Object.values(GROUPS).filter((g) => g.dir).map((g) => DIRS[g.dir][0].map((v) => v * (HQ_GAP - 16 - 6.5) / HQ_GAP));
-    const hq = world.addHQ(AGENT.hq, roads);
+    const spokes = Object.values(GROUPS).filter((g) => g.dir).map((g) => DIRS[g.dir][0].map((v) => v * (HQ_GAP - 2.8) / HQ_GAP));
+    const hq = world.addHQ(AGENT.hq, HQ_R, spokes, PONDS);
     actors.hq = new AgentActor(world, 'hq', hq);
     actors.hq.root.scale.setScalar(2);
     actors.hq.onClick = (agent) => inspector.openAgent(agent);
     return;
   }
-  world.addDistrict(id, AGENT[id], placeDistrict(id), GROUPS[id]?.dir ? DIRS[GROUPS[id].dir][1] : 0);
+  const D = world.addDistrict(id, AGENT[id], placeDistrict(id), GROUPS[id]?.dir ? DIRS[GROUPS[id].dir][1] : 0);
+  if (GROUPS[id]?.dir) {
+    const n = GROUPS[id].bots.length;
+    D.reshape(Object.fromEntries(SLOT_PICK[n].map((slot, k) => [slot, SLOT_ZS[n][k]])), HQ_GAP, HQ_R);
+  }
   actors[id] = new AgentActor(world, id);
+  if (GROUPS[id]?.dir) actors[id].root.visible = false; // kdong: 구역 반장 없음, 소포는 본부로
   actors[id].onClick = (agent) => inspector.openAgent(agent);
   actors[id].nameEl.tabIndex = 0;
   actors[id].nameEl.setAttribute('role', 'button');
@@ -250,7 +259,7 @@ function onState(s) {
     // kdong: 우리 구역은 봇마다 고정 작업장. 세션이 없어도 '잠듦' 건물로 남는다
     const fixed = GROUPS[a]?.dir && GROUPS[a].bots;
     if (fixed) {
-      const pick = { 2: [2, 4], 3: [1, 3, 5], 4: [0, 2, 4, 6] }[fixed.length] || fixed.map((_, i) => i);
+      const pick = SLOT_PICK[fixed.length] || fixed.map((_, i) => i);
       D.activeSlots.clear();
       for (let i = 0; i < D.slots.length; i++) {
         const k = pick.indexOf(i), proj = fixed[k];
