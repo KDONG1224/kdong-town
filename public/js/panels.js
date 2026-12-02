@@ -1,4 +1,4 @@
-// 每个浮层独立折叠；内容节点保留，实时更新与滚动位置不受影响。
+// 매개浮层独立折叠；内容节点保留，실시간更新与滚动位置不受影响。
 const KEY = 'agent-town:collapsed-panels';
 export class PanelControls {
   constructor({ onLayout } = {}) {
@@ -35,8 +35,8 @@ export class PanelControls {
     root.classList.toggle('is-collapsed', collapsed);
     content.inert = collapsed;
     button.setAttribute('aria-expanded', String(!collapsed));
-    button.setAttribute('aria-label', `${collapsed ? '展开' : '收起'}${root.dataset.panel}`);
-    button.title = `${collapsed ? '展开' : '收起'}${root.dataset.panel}`;
+    button.setAttribute('aria-label', `${collapsed ? '펼치기' : '접기'}${root.dataset.panel}`);
+    button.title = `${collapsed ? '펼치기' : '접기'}${root.dataset.panel}`;
     icon.textContent = collapsed ? '＋' : '−';
     if (collapsed && content.contains(document.activeElement)) button.focus({ preventScroll: true });
     if (id === 'drawer') document.body.classList.toggle('drawer-collapsed', collapsed);

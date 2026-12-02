@@ -1,4 +1,4 @@
-// 提醒：独立音效通道 + 系统通知 + 标签页标题角标
+// 提醒：独立音效通道 + 系统알림 + 标签页标题角标
 import { townAudio } from './audio.js';
 
 export class AlertCooldown {
@@ -8,7 +8,7 @@ export class AlertCooldown {
     const key = `${sid}:${kind}`;
     if (this.sent.has(key)) return false;
     this.sent.set(key, now);
-    // 有界缓存，避免长时间挂着累积会话键。
+    // 有界缓存，避免长时间挂着累积세션键。
     if (this.sent.size > 500) this.sent.delete(this.sent.keys().next().value);
     return true;
   }
@@ -25,10 +25,10 @@ export const alerts = {
 
   send(message, { toast, open }) {
     const { kind, sid, title, body, guess } = message;
-    // 确认等待可立即升级疑似等待，三种通知渠道共用去重结果。
+    // 确认等待可立即升级대기 추정，수种알림渠道共用去重结果。
     if (!this.cooldown.allow(sid, message.dedupeKey || (kind === 'wait' ? `wait:${guess ? 'suspected' : 'confirmed'}` : kind))) return false;
     toast(message);
-    // 推测等待只显示轻提示，不响铃或发送系统通知。
+    // 推测等待只显示轻提示，不响铃或发送系统알림。
     if (!(kind === 'wait' && guess)) {
       this.play(kind === 'stalled' ? 'wait' : kind);
       this.push(title, body, `${kind}:${sid}`, sid, (id) => open(id, message.target));
@@ -36,7 +36,7 @@ export const alerts = {
     return true;
   },
 
-  /** 浏览器要求音频必须在用户点击后启用 */
+  /** 탐색器要求音频必须在사용자点击후启用 */
   unlock() {
     return townAudio.unlock();
   },
@@ -61,6 +61,6 @@ export const alerts = {
   },
 
   badge(waiting) {
-    document.title = waiting ? `(${waiting}) 等你处理 · Agent 小镇` : 'Agent 小镇';
+    document.title = waiting ? `(${waiting}) 처리 대기 · KDONG Town` : 'KDONG Town';
   },
 };

@@ -1,4 +1,4 @@
-// 与本地服务端通信：SSE 实时流 + 普通接口
+// 与本地服务端通信：SSE 실시간流 + 普通接口
 let demoMode = false;
 let generation = 0;
 export function setApiMode(demo) { demoMode = !!demo; generation++; }
@@ -14,18 +14,18 @@ export async function getJSON(url, { demo = demoMode, showServerError = false } 
     throw new Error(data?.error || `${url} ${r.status}`);
   }
   const data = await r.json();
-  if (at !== generation) throw new Error('数据模式已切换');
+  if (at !== generation) throw new Error('데이터 모드 전환됨');
   return data;
 }
 
 export async function postJSON(url, body) {
   const r = await fetch(apiURL(url), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `请求失败 ${r.status}`);
+  if (!r.ok) throw new Error(data.error || `요청 실패 ${r.status}`);
   return data;
 }
 
-/** 连上 /api/stream；断开后浏览器会自动重连 */
+/** 连上 /api/stream；断켜기후탐색器会自动重连 */
 export function connect({ onState, onEvent, onStatus, onCollaboration }) {
   const at = generation;
   const es = new EventSource(apiURL('/api/stream'));

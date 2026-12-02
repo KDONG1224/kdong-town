@@ -1,4 +1,4 @@
-// 入口：渲染器、相机与后期，把实时数据接到 3D 小镇和 HUD 上；每个 agent 一个街区，铺在可平移缩放的无限画布上
+// 入口：渲染器、相机与후期，把실시간数据接到 3D 小镇和 HUD 上；매개 agent 월개街区，铺在可平移缩放的无限画布上
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -20,18 +20,18 @@ const prefs = loadPrefs();
 let demoMode = false, currentRun = 0, modeBusy = false, modeEpoch = 0, stream = null;
 let raf = 0, timer = 0; // 帧调度（见主循环 kick / loop）
 const WEATHERS = ['auto', 'clear', 'cloudy', 'rain', 'snow', 'storm', 'fog'];
-const WEATHER_NAME = { clear: '晴', partly: '多云', cloudy: '阴', fog: '雾', rain: '雨', snow: '雪', storm: '雷雨' };
+const WEATHER_NAME = { clear: '맑음', partly: '구름 많음', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '뇌우' };
 const TIMES = ['auto', 'day', 'night'];
-const TIME_NAME = { auto: '昼夜：自动', day: '昼夜：白天', night: '昼夜：夜晚' };
+const TIME_NAME = { auto: '낮/밤: 자동', day: '낮/밤: 낮', night: '낮/밤: 밤' };
 const RANK = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
 
 // ---------- 渲染器与相机 ----------
 const host = document.getElementById('scene');
-// 省电优先：不强制独显；光照阴影都烘焙在贴图里，不开实时阴影
-// 高分屏本身像素够密，不开多重采样抗锯齿：它要额外分配几块全屏缓冲，占上百 MB 显存
+// 省电优先：不强制独显；光照흐림影都烘焙在贴图里，不켜기실시간흐림影
+// 高분屏本身像素够密，不켜기多重采样抗锯齿：它要额外분配几块全屏缓冲，占上百 MB 显存
 const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, powerPreference: 'low-power' });
-// 默认按 1 倍清晰度渲染：贴图里的光影本来就柔和，和 1.5 倍几乎看不出差别，画布显存省一半；「画质：高」时 2 倍。
-// 不做泛光、移轴这类全屏后期：每画一帧都要多跑好几遍全屏，在高分屏上能把 GPU 吃到八成
+// 默认按 1 倍清晰度渲染：贴图里的光影本来就柔和，和 1.5 倍几乎看不出差别，画布显存省월半；「화질: 높음」时 2 倍。
+// 不做泛光、移轴这类全屏후期：매画월帧都要多跑好几遍全屏，在高분屏上能把 GPU 吃到八成
 renderer.setPixelRatio(Math.min(devicePixelRatio, prefs.hq ? 2 : 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -45,7 +45,7 @@ document.body.appendChild(labels.domElement);
 
 const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 1, 1600);
 camera.position.set(...CAMERA_HOME.pos);
-// 地图式操作：左键平移、右键旋转、滚轮朝光标缩放
+// 地图式操作：左键平移、右键旋转、滚턴朝光标缩放
 const controls = new MapControls(camera, renderer.domElement);
 controls.target.set(...CAMERA_HOME.target);
 controls.enableDamping = true;
@@ -57,18 +57,18 @@ controls.zoomToCursor = true;
 controls.update();
 
 // ---------- 场景 ----------
-await loadTown(); // 烘焙好的模型和布局（public/assets）
+await loadTown(); // 烘焙好的모델和布局（public/assets）
 releaseTextures(renderer);
 const world = new World();
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
 
-// 街区位置：存在本机浏览器，拖动过的保持原位；新 agent 从原点向外找第一块空地
+// 街区位置：存在本机탐색器，拖动过的保持원래位；新 agent 从원래点向外검색第월块空地
 const LAYOUT_KEY = 'agent-town:districts';
 let spots = {};
 try { spots = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}'); } catch {}
 const saveSpots = () => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(spots)); } catch {} };
-// 画布是一整片无限的大地：街区可以放在任何地方，只是不能互相压住；新街区之间隔一片森林
+// 画布是월整片无限的大地：街区可以放在任何地方，只是不能互相压住；新街区之间隔월片森林
 const GAP = 24;
 const overlaps = ([x, z], except) => Object.values(world.districts).some((d) => d !== except && Math.abs(d.group.position.x - x) < DISTRICT.w + 6 && Math.abs(d.group.position.z - z) < DISTRICT.d + 6);
 const RING = [];
@@ -90,7 +90,7 @@ function ensureAgent(id) {
   actors[id].onClick = (agent) => inspector.openAgent(agent);
   actors[id].nameEl.tabIndex = 0;
   actors[id].nameEl.setAttribute('role', 'button');
-  actors[id].nameEl.setAttribute('aria-label', `查看 ${AGENT[id].name} 当前任务与指令`);
+  actors[id].nameEl.setAttribute('aria-label', `보기 ${AGENT[id].name} 현재 작업과 지시`);
   actors[id].nameEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspector.openAgent(id); }
   });
@@ -98,7 +98,7 @@ function ensureAgent(id) {
 const toWorld = (v, D) => new THREE.Vector3().copy(v).add(D.group.position);
 const factoryPos = (D, i) => D.factories[i].group.getWorldPosition(new THREE.Vector3());
 
-// 按左右面板留出的空间取景，不改变相机控制和场景坐标。
+// 按左右패널留出的空间取景，不수정变相机控制和场景坐标。
 function frame() {
   const show = prefs.panel !== false && !document.body.classList.contains('tank') && innerWidth >= 900;
   const left = show ? document.getElementById('left').getBoundingClientRect().right : 0;
@@ -162,7 +162,7 @@ labels.domElement.addEventListener('keydown', (e) => {
   }
 });
 
-// ---------- 实时数据 ----------
+// ---------- 실시간数据 ----------
 let prev = new Map();
 let first = true;
 
@@ -170,15 +170,15 @@ function notifySession(message) {
   const epoch = modeEpoch, run = currentRun;
   return alerts.send(message, { toast: (m) => hud.toast(m), open: (sid, target) => {
     if (epoch === modeEpoch && run === currentRun) hud.openDetail(sid, target);
-    else hud.toast({ kind: 'info', title: '这条提醒已过期', body: '数据模式或演示轮次已切换，请查看当前记录。' });
+    else hud.toast({ kind: 'info', title: '이 알림은 만료됨', body: '데이터 모드나 데모 턴이 바뀜, 현재 기록 확인.' });
   } });
 }
 
 function notifyCompletion(session, at, reason) {
   const abnormal = reason && reason !== 'done';
   const who = AGENT[session.agent]?.name || session.agent;
-  const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${reason === 'interrupted' ? '本轮已中断' : abnormal ? '本轮异常结束' : '本轮已结束'}`,
-    body: `${displayTitle(session)} · 可查看执行摘要并确认结果`, sid: session.id, dedupeKey: `turnEnd:${at}` });
+  const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${reason === 'interrupted' ? '이번 턴 중단됨' : abnormal ? '이번 턴 비정상 종료' : '이번 턴 종료됨'}`,
+    body: `${displayTitle(session)} · 실행 요약을 보고 결과 확인 가능`, sid: session.id, dedupeKey: `turnEnd:${at}` });
   if (sent && !abnormal) actors[session.agent]?.celebrate();
 }
 
@@ -198,7 +198,7 @@ function onState(s) {
   collaboration.setState(s);
   hud.setDemo(s.demo || null, modeBusy);
   setAgents(s.agents);
-  // 被移除的 agent：街区、角色、包裹一起收走
+  // 被제거的 agent：街区、角色、소포월起收走
   const live = new Set([...(s.agents || []).map((a) => a.id), ...s.sessions.map((x) => x.agent)]);
   for (const id of Object.keys(world.districts)) {
     if (live.has(id)) continue;
@@ -214,7 +214,7 @@ function onState(s) {
 
   parcels.activeAgents.clear();
   for (const [a, D] of Object.entries(world.districts)) {
-    // 项目 → 车间：该 agent 最近活跃的 7 个项目各占一个车间，已有的保持原位
+    // 프로젝트 → 车间：该 agent 최근활성的 7 개프로젝트各占월개车间，已有的保持원래位
     const byProject = new Map();
     for (const x of s.sessions) {
       if (x.agent !== a || (x.status === 'sleep' && !prefs.showSleep)) continue;
@@ -235,7 +235,7 @@ function onState(s) {
       if (!list) {
         D.setFactory(i, null);
         D.factories[i].el.tabIndex = -1;
-        D.factories[i].el.setAttribute('aria-label', '空闲车间，暂无项目对话');
+        D.factories[i].el.setAttribute('aria-label', '빈 작업장, 프로젝트 대화 없음');
         continue;
       }
       const st = list.reduce((a, x) => (RANK[x.status] < RANK[a] ? x.status : a), 'sleep');
@@ -247,11 +247,11 @@ function onState(s) {
         status: st,
         statusColor: STATUS[st].color,
         active,
-        title: `${slots[i]} · ${list.length} 个会话 · ${STATUS[st].text}`,
+        title: `${slots[i]} · ${list.length} 개 세션 · ${STATUS[st].text}`,
       });
       D.factories[i].el.tabIndex = 0;
       D.factories[i].el.setAttribute('role', 'button');
-      D.factories[i].el.setAttribute('aria-label', `查看 ${slots[i]} 历史对话`);
+      D.factories[i].el.setAttribute('aria-label', `보기 ${slots[i]} 지난 대화`);
     }
     const list = s.sessions.filter((x) => x.agent === a);
     actors[a].setSessions(list);
@@ -267,7 +267,7 @@ function onState(s) {
   }
   kick();
 
-  // 状态变化提醒（首个快照只记基线）
+  // 状态变化提醒（首개快照只记基线）
   const next = new Map(s.sessions.map((x) => [x.id, { status: x.status, guess: x.guess, lastTurnEndAt: x.lastTurnEndAt }]));
   if (!first) {
     for (const x of s.sessions) {
@@ -278,9 +278,9 @@ function onState(s) {
       const who = AGENT[x.agent]?.name || x.agent;
       if (x.status === 'waiting') {
         const info = stateInfo(x);
-        notifySession({ kind: 'wait', title: `${who} · ${x.guess ? '疑似等待' : '已确认等待'}`, body: `${name} · ${x.reason || info.text} · ${info.advice}`, sid: x.id, guess: x.guess });
+        notifySession({ kind: 'wait', title: `${who} · ${x.guess ? '대기 추정' : '대기 확인됨'}`, body: `${name} · ${x.reason || info.text} · ${info.advice}`, sid: x.id, guess: x.guess });
       } else if (x.status === 'stalled') {
-        notifySession({ kind: 'stalled', title: '长时间无活动', body: `${name} · 建议检查执行日志，不代表一定出错`, sid: x.id });
+        notifySession({ kind: 'stalled', title: '장시간 활동 없음', body: `${name} · 실행 로그 점검 권장, 반드시 오류는 아님`, sid: x.id });
       }
     }
   }
@@ -294,7 +294,7 @@ function onEvent(ev) {
     const session = snap?.sessions.find((s) => s.id === ev.sid) || { id: ev.sid, agent: ev.agent, title: ev.project };
     notifyCompletion(session, ev.ts, ev.reason);
   }
-  if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '存在运行错误' : '存在工具错误', body: `${ev.errorText || ev.label || ev.tool} · 点击定位对应记录`, sid: ev.sid, target: { seq: ev.seq, ts: ev.ts, toolId: ev.toolId } });
+  if (ev.kind === 'toolEnd' && ev.isError) notifySession({ kind: 'error', title: ev.tool === 'error' ? '실행 오류 있음' : '도구 오류 있음', body: `${ev.errorText || ev.label || ev.tool} · 클릭해 해당 기록으로 이동`, sid: ev.sid, target: { seq: ev.seq, ts: ev.ts, toolId: ev.toolId } });
   if (!replay) parcels.onEvent(ev);
   kick();
 }
@@ -333,7 +333,7 @@ async function switchMode(toDemo, action = 'start') {
 }
 parcels.onShip = (agent) => { alerts.play('pop'); actors[agent]?.hop(); };
 
-// ---------- 天气与昼夜 ----------
+// ---------- 날씨与낮/밤 ----------
 let weather = null;
 async function loadWeather() {
   try { weather = await getJSON('/api/weather'); } catch { weather = null; }
@@ -343,11 +343,11 @@ function applyEnv() {
   const now = Date.now();
   const mins = localParts(now).minutes;
   const toMin = (ts) => localParts(ts).minutes;
-  // 天气城市和本机同一时区时才用它的日出日落，否则按本机时间 6:30 / 18:00 算昼夜
+  // 날씨城市和本机同월时区时才用它的일出일落，否则按本机时间 6:30 / 18:00 算낮/밤
   const sameZone = weather?.ok && weather.sunrise && weather.utcOffset === -new Date().getTimezoneOffset() * 60;
   const rise = sameZone ? toMin(weather.sunrise) : 390;
   const set = sameZone ? toMin(weather.sunset) : 1080;
-  // 日出前后、日落前后各 20 分钟平滑过渡
+  // 일出전후、일落전후各 20 분平滑过渡
   let night = 1 - smooth(rise - 20, rise + 20, mins) * (1 - smooth(set - 20, set + 20, mins));
   let day = clamp((mins - rise) / Math.max(1, set - rise));
   if (prefs.time === 'day') { night = 0; day = 0.45; }
@@ -356,7 +356,7 @@ function applyEnv() {
   world.setEnv({ night, day, kind });
   document.body.classList.toggle('night', night > 0.5);
   hud.setWeather(weather, prefs.weather === 'auto' ? null : WEATHER_NAME[prefs.weather]);
-  hud.setToggle('weather', prefs.weather !== 'auto', prefs.weather === 'auto' ? '天气：实况' : `天气：${WEATHER_NAME[prefs.weather]}`);
+  hud.setToggle('weather', prefs.weather !== 'auto', prefs.weather === 'auto' ? '날씨: 실황' : `날씨: ${WEATHER_NAME[prefs.weather]}`);
   hud.setToggle('time', prefs.time !== 'auto', TIME_NAME[prefs.time]);
   kick();
 }
@@ -397,12 +397,13 @@ function home() {
   const c = box.getCenter(new THREE.Vector3());
   const span = Math.max(box.max.x - box.min.x + DISTRICT.w, (box.max.z - box.min.z + DISTRICT.d) * 1.4);
   const off = new THREE.Vector3(...CAMERA_HOME.pos).sub(new THREE.Vector3(...CAMERA_HOME.target));
-  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w)));
+  // kdong: 세로·좁은 화면이면 더 멀리서 잡아 마을이 잘리지 않게
+  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w) * Math.max(1, 1.6 / camera.aspect)));
   const tgt = c.add(new THREE.Vector3(...CAMERA_HOME.target));
   tweenTo(tgt.clone().add(off), tgt);
 }
 
-// 巡游：逐个街区看 全景 → 在用的车间 → 中转站 → agent 广场
+// 둘러보기：逐개街区看 全景 → 在用的车间 → 중계소 → agent 广场
 function tourStops() {
   const stops = [];
   for (const D of Object.values(world.districts)) {
@@ -440,7 +441,7 @@ function stopTour() {
 }
 controls.addEventListener('start', () => { stopTour(); tween = null; });
 
-// 鱼缸模式：隐藏所有面板，缓慢自转，适合挂在副屏
+// 어항模式：隐藏所有패널，缓慢自转，适合挂在副屏
 function setTank(on) {
   if (on) collaboration.close();
   document.body.classList.toggle('tank', on);
@@ -457,12 +458,12 @@ addEventListener('keydown', (e) => {
 });
 renderer.domElement.addEventListener('dblclick', () => { if (document.body.classList.contains('tank')) setTank(false); });
 
-// ---------- 回放最近 1 小时 ----------
+// ---------- 최근 1시간 다시 보기 ----------
 async function startReplay(speed = 30) {
   let events;
   try { events = await getJSON(`/api/events?since=${Date.now() - 3600e3}`); } catch { events = []; }
   events = events.filter((e) => e.kind === 'toolStart' || e.kind === 'toolEnd' || e.kind === 'turnEnd' || e.kind === 'sessionEnd');
-  if (!events.length) { hud.toast({ kind: 'info', title: '没有可回放的事件', body: '最近 1 小时 agent 没调用过工具' }); return; }
+  if (!events.length) { hud.toast({ kind: 'info', title: '다시 볼 이벤트 없음', body: '최근 1시간 동안 agent가 도구를 호출하지 않음' }); return; }
   stopTour();
   parcels.clear();
   const t0 = events[0].ts, t1 = events[events.length - 1].ts;
@@ -496,11 +497,11 @@ document.getElementById('replay').addEventListener('click', (e) => {
   else if (b.dataset.speed) { replay.speed = +b.dataset.speed; parcels.timeScale = Math.min(6, replay.speed / 10); }
 });
 
-// ---------- 工具栏 ----------
+// ---------- 도구 바 ----------
 async function onAction(act, value) {
   if (act === 'demo') {
     try { await switchMode(value !== 'exit'); }
-    catch (e) { hud.toast({ kind: 'error', title: '切换失败', body: `${e.message}，请检查本地服务后重试。` }); }
+    catch (e) { hud.toast({ kind: 'error', title: '전환 실패', body: `${e.message}, 로컬 서비스 확인 후 재시도하세요.` }); }
     return;
   }
   switch (act) {
@@ -537,7 +538,7 @@ async function onAction(act, value) {
     }
     case 'notify':
       prefs.notify = !prefs.notify && (await alerts.requestNotify());
-      if (!prefs.notify && typeof Notification !== 'undefined' && Notification.permission === 'denied') hud.toast({ kind: 'info', title: '通知被浏览器拦截了', body: '在地址栏左侧的网站设置里允许通知' });
+      if (!prefs.notify && typeof Notification !== 'undefined' && Notification.permission === 'denied') hud.toast({ kind: 'info', title: '브라우저가 알림을 차단함', body: '주소창 왼쪽 사이트 설정에서 알림 허용' });
       break;
     case 'replay': replay ? stopReplay() : startReplay(); break;
     case 'panel': prefs.panel = !(prefs.panel ?? true); break;
@@ -555,15 +556,15 @@ function syncPrefs() {
   hud.setToggle('labels', prefs.labels);
   hud.setToggle('notify', prefs.notify);
   hud.setToggle('panel', prefs.panel !== false);
-  hud.setToggle('quality', prefs.hq, prefs.hq ? '画质：高' : '画质：省电');
+  hud.setToggle('quality', prefs.hq, prefs.hq ? '화질: 높음' : '화질: 절전');
   frame();
   savePrefs(prefs);
   kick();
 }
 function updateAudioUI() {
   const locked = townAudio.ctx?.state !== 'running';
-  hud.setToggle('music', prefs.music, `音乐：${townAudio.musicState}`);
-  hud.setToggle('sound', prefs.sound, `提示音：${!prefs.sound ? '关' : townAudio.unavailable ? '不可用' : locked ? '待点击' : '开'}`);
+  hud.setToggle('music', prefs.music, `음악: ${townAudio.musicState}`);
+  hud.setToggle('sound', prefs.sound, `알림음: ${!prefs.sound ? '끄기' : townAudio.unavailable ? '사용 불가' : locked ? '클릭 대기' : '켜기'}`);
   hud.setToggle('audio', !document.getElementById('audio-panel').hidden);
   for (const key of ['music', 'sound']) {
     document.getElementById(`${key}-enabled`).checked = !!prefs[key];
@@ -571,9 +572,9 @@ function updateAudioUI() {
     document.getElementById(`${key}-volume`).value = value;
     document.getElementById(`${key}-volume-value`).textContent = `${value}%`;
   }
-  document.getElementById('audio-status').textContent = townAudio.unavailable ? '浏览器暂时无法启用音频，请再次点击音乐或试听。'
-    : (prefs.music || prefs.sound) && locked ? '点击页面任意位置后，恢复已保存的声音设置。'
-    : prefs.sound || prefs.music ? `背景音乐：${townAudio.musicState}；正常完成播放提示音，中断和异常使用另一种提醒。` : '音乐和提示音可独立开启，试听不会改变开关。';
+  document.getElementById('audio-status').textContent = townAudio.unavailable ? '브라우저가 오디오를 켤 수 없음, 음악이나 미리듣기를 다시 클릭하세요.'
+    : (prefs.music || prefs.sound) && locked ? '페이지 아무 곳이나 클릭하면 저장된 사운드 설정 복원.'
+    : prefs.sound || prefs.music ? `배경음악: ${townAudio.musicState}; 정상 완료 시 알림음, 중단과 이상은 다른 알림 사용.` : '음악과 알림음은 따로 켤 수 있으며 미리듣기는 스위치를 바꾸지 않음.';
 }
 townAudio.onChange = updateAudioUI;
 townAudio.setHidden(document.hidden);
@@ -588,7 +589,7 @@ document.getElementById('audio-close').addEventListener('click', () => { documen
 document.getElementById('sound-preview').addEventListener('click', async () => {
   if (await townAudio.unlock()) {
     const played = townAudio.play('done', { preview: true });
-    document.getElementById('audio-status').textContent = played ? '正在试听完成提示音。' : townAudio.settings.soundVolume === 0 ? '提示音量为 0，请调高后试听。' : '请稍后再次试听。';
+    document.getElementById('audio-status').textContent = played ? '완료 알림음 미리듣는 중.' : townAudio.settings.soundVolume === 0 ? '알림음 음량이 0이므로 높인 뒤 미리듣기 하세요.' : '잠시 후 다시 미리듣기 하세요.';
   }
 });
 document.addEventListener('visibilitychange', () => townAudio.setHidden(document.hidden));
@@ -625,28 +626,28 @@ function describe(p) {
   const now = snap.now;
   if (p.kind === 'factory') {
     const name = world.districts[p.agent].slots[p.slot];
-    if (!name) return '<b>空闲车间</b><span>有新项目开工时会在这里亮灯</span>';
+    if (!name) return '<b>빈 작업장</b><span>새 프로젝트가 시작되면 여기에 불이 켜짐</span>';
     const list = snap.sessions.filter((s) => s.agent === p.agent && s.project === name && (prefs.showSleep || s.status !== 'sleep'));
-    return `<b>${esc(name)}</b>${list.slice(0, 5).map((s) => `<span style="color:${STATUS[s.status].color}">● </span><span>${esc(displayTitle(s))} · ${STATUS[s.status].text}</span>`).join('<br>')}<span>点击查看历史对话</span>`;
+    return `<b>${esc(name)}</b>${list.slice(0, 5).map((s) => `<span style="color:${STATUS[s.status].color}">● </span><span>${esc(displayTitle(s))} · ${STATUS[s.status].text}</span>`).join('<br>')}<span>클릭해 지난 대화 보기</span>`;
   }
   if (p.kind === 'agent') {
     const list = snap.sessions.filter((s) => s.agent === p.agent && ['working', 'waiting', 'stalled'].includes(s.status));
-    return `<b>${esc(AGENT[p.agent].name)}</b><span>${list.length ? list.map((s) => `${esc(displayTitle(s))}${s.current ? ` → ${esc(s.current.label || s.current.tool)}` : ''}`).join('<br>') : '现在没有在跑的会话'}</span>`;
+    return `<b>${esc(AGENT[p.agent].name)}</b><span>${list.length ? list.map((s) => `${esc(displayTitle(s))}${s.current ? ` → ${esc(s.current.label || s.current.tool)}` : ''}`).join('<br>') : '실행 중인 세션 없음'}</span>`;
   }
   if (p.kind === 'parcel') {
     const s = snap.sessions.find((x) => x.id === p.sid);
-    if (!s) return '<b>包裹</b><span>来自一个已结束的会话</span>';
+    if (!s) return '<b>소포</b><span>종료된 세션에서 옴</span>';
     const c = s.current;
-    return `<b>${esc(displayTitle(s))}</b><span>${esc(AGENT[s.agent]?.name || s.agent)} · ${esc(s.project)}${c ? `<br><i style="color:${CAT[c.cat]?.color}">■</i> ${esc(c.label || c.tool)} · ${fmtDur(now - c.since)}` : ''}<br>点击看详情</span>`;
+    return `<b>${esc(displayTitle(s))}</b><span>${esc(AGENT[s.agent]?.name || s.agent)} · ${esc(s.project)}${c ? `<br><i style="color:${CAT[c.cat]?.color}">■</i> ${esc(c.label || c.tool)} · ${fmtDur(now - c.since)}` : ''}<br>클릭해 상세 보기</span>`;
   }
   if (p.kind === 'hub') {
     const n = [...parcels.items.values()].filter((x) => x.agent === p.agent && ['belt1', 'hub', 'belt2'].includes(x.state)).length;
-    return `<b>${esc(AGENT[p.agent].name)} · 中转站</b><span>传送带上 ${n} 件 · 已发货 ${world.districts[p.agent].shipped} 托<br>点击看实时事件</span>`;
+    return `<b>${esc(AGENT[p.agent].name)} · 중계소</b><span>컨베이어 위 ${n} 건 · 발송 완료 ${world.districts[p.agent].shipped} 위탁<br>클릭해 실시간 이벤트 보기</span>`;
   }
-  if (p.kind === 'district' && world.districts[p.agent].lod.visible) return `<b>${esc(AGENT[p.agent].name)}</b><span>${esc(actors[p.agent]?.summary || '')}<br>点击飞过去 · Shift+拖动挪位置</span>`;
+  if (p.kind === 'district' && world.districts[p.agent].lod.visible) return `<b>${esc(AGENT[p.agent].name)}</b><span>${esc(actors[p.agent]?.summary || '')}<br>클릭해 이동 · Shift+드래그로 위치 이동</span>`;
   return null;
 }
-// Shift+拖动街区：捕获阶段先拦下，不让地图控件开始平移
+// Shift+拖动街区：捕获阶段先拦下，不让地图控건켜기始平移
 const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let drag = null;
 function groundAt(x, y) {
@@ -687,7 +688,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (drag) {
     const h = groundAt(e.clientX, e.clientY);
-    // 跟着鼠标连续移动；会压到别的街区时停在原地
+    // 跟着鼠标连续移动；会压到别的街区时停在원래地
     const to = h && [h.x + drag.off.x, h.z + drag.off.z];
     if (to && !overlaps(to, drag.D)) drag.D.moveTo(...to);
     return;
@@ -707,19 +708,22 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
   kick();
+  // kdong: 창 크기가 바뀌면 멈춘 뒤 전경을 다시 맞춘다
+  clearTimeout(resizeRefit); resizeRefit = setTimeout(() => { if (!tour) home(); }, 300);
 });
+let resizeRefit;
 
-// ---------- 小地图 ----------
+// ---------- 미니맵 ----------
 const map = document.getElementById('minimap');
 const mctx = map.getContext('2d');
-let mapView = null; // 世界坐标 → 小地图像素的换算
+let mapView = null; // 世界坐标 → 미니맵像素的换算
 function drawMinimap() {
   const ds = Object.values(world.districts);
   const W = map.clientWidth, H = map.clientHeight;
   if (!ds.length || !W) return;
   const dpr = Math.min(devicePixelRatio, 2);
   if (map.width !== W * dpr) { map.width = W * dpr; map.height = H * dpr; }
-  // 镜头看到的地面范围：屏幕四角投到地面
+  // 镜头看到的地面范围：屏幕목角投到地面
   const view = [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].map(([x, y]) => groundAt(x, y) || null);
   const box = new THREE.Box3();
   for (const d of ds) box.expandByPoint(d.group.position);
@@ -767,8 +771,8 @@ map.addEventListener('click', (e) => {
   flyTo({ x: (e.clientX - r.left - mapView.ox) / mapView.k, z: (e.clientY - r.top - mapView.oz) / mapView.k });
 });
 
-// 按需渲染：操作镜头时跟着屏幕刷新；有包裹在路上、下雨雪、角色在跳、巡游鱼缸时 30 帧；
-// 只剩烟、信标、角色干活的小动作、萤火虫时 12 帧；什么都不动就完全停下，等新数据、鼠标、天气变化再唤醒
+// 按需渲染：操作镜头时跟着屏幕刷新；有소포在路上、下비눈、角色在跳、둘러보기어항时 30 帧；
+// 只剩烟、信标、角色干活的小动作、萤火虫时 12 帧；什么都不动就完全停下，等新数据、鼠标、날씨变化再唤醒
 // 掉帧时先降像素比、富余时再升回来
 const MAX_PR = () => Math.min(devicePixelRatio, prefs.hq ? 2 : 1);
 let pr = MAX_PR(), lastInput = -1e9, lastDraw = 0, lastDrop = -1e9;
@@ -777,7 +781,7 @@ const lastCam = new THREE.Vector3(), lastTgt = new THREE.Vector3();
 for (const type of ['pointerdown', 'pointermove', 'wheel']) renderer.domElement.addEventListener(type, () => { lastInput = performance.now(); kick(); }, { passive: true });
 controls.addEventListener('change', kick);
 function adapt(now) {
-  if (now - lastDraw > 200) return; // 刚从后台切回来，不算
+  if (now - lastDraw > 200) return; // 刚从후台切回来，不算
   perf.n++; perf.ms += now - lastDraw;
   if (perf.ms < 2000) return;
   const fps = (perf.n * 1000) / perf.ms;
@@ -811,7 +815,7 @@ function loop(now) {
   }
   lastCam.copy(camera.position);
   lastTgt.copy(controls.target);
-  controls.update(); // 阻尼还在滑动时会改相机，下一帧 hot 仍为真
+  controls.update(); // 阻尼还在滑动时会수정相机，下월帧 hot 仍为真
   stepReplay(dt);
   world.update(dt, t, camera, controls.target);
   for (const a of Object.values(actors)) if (shown(a.root)) a.update(dt, t, camera);
@@ -828,8 +832,11 @@ function loop(now) {
   if (hot) kick();
   else if (fast) timer = setTimeout(kick, 33);
   else if (ambient) timer = setTimeout(kick, 83);
-  else timer = setTimeout(drawMinimap, 300); // 停下前把小地图补成最终位置
+  else timer = setTimeout(drawMinimap, 300); // 停下전把미니맵补成最终位置
 }
 setInterval(() => { if (!snap) hud.setClock(Date.now()); }, 1000);
 kick();
-switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '连接失败', body: e.message }));
+switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
+
+// kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
+if (camera.aspect < 1.6) setTimeout(() => { if (!tour) home(); }, 1500);

@@ -7,12 +7,12 @@ const HOME = path.join(os.homedir(), '.codex');
 const SESSIONS = path.join(HOME, 'sessions');
 const INDEX = path.join(HOME, 'session_index.jsonl');
 
-// 体积大又用不上的记录：推理密文、开发者上下文、世界状态
+// 体积大又用不上的记录：推理密文、켜기发者上下文、世界状态
 const SKIP = /^\{"timestamp":"[^"]*","ordinal":\d+,"type":"(world_state|compacted)"|"type":"reasoning"|"role":"developer"/;
 const filter = (line) => !SKIP.test(line.slice(0, 200));
 const EXIT_FAIL = /(exit code|exit status|Process exited with code)[:\s]+[1-9]/i;
 
-/** Codex：~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl，标题来自 session_index.jsonl */
+/** Codex：~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl，标题출처 session_index.jsonl */
 export class CodexSource {
   constructor(store, tailer, { days = 31 } = {}) {
     this.store = store;
@@ -51,7 +51,7 @@ export class CodexSource {
       for (const e of entries) {
         const p = path.join(dir, e.name);
         if (e.isDirectory() && depth < 3) {
-          // 目录名是 年/月/日，太旧的整段跳过
+          // 디렉터리名是 年/월/일，太旧的整段跳过
           if (depth === 2) {
             const [y, m] = dir.split(path.sep).slice(-2);
             const dayStart = Date.UTC(+y, +m - 1, +e.name);
@@ -181,11 +181,11 @@ export class CodexSource {
         return;
       case 'error':
       case 'stream_error':
-        store.apply({ ...base, kind: 'error', text: p.message || 'Codex 报错' });
+        store.apply({ ...base, kind: 'error', text: p.message || 'Codex 오류' });
         return;
     }
     if (t.includes('approval') || t === 'request_user_input') {
-      store.apply({ ...base, kind: 'wait', reason: t.includes('patch') ? '等你批准改文件' : t.includes('exec') ? '等你批准执行命令' : '等你回应' });
+      store.apply({ ...base, kind: 'wait', reason: t.includes('patch') ? '파일 수정 승인 대기' : t.includes('exec') ? '명령 실행 승인 대기' : '응답 대기' });
     }
   }
 }

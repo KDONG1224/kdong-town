@@ -4,7 +4,7 @@ import { AGENT, displayTitle, esc } from './util.js';
 const get = (name) => document.getElementById('collab-' + name);
 const names = { codex: 'Codex', claude: 'Claude Code' };
 const agentName = (id) => names[id] || AGENT[id]?.name || id;
-const states = { queued: '等待执行', running: '处理中', answered: '已回复', failed: '执行失败' };
+const states = { queued: '실행 대기', running: '처리 중', answered: '답변함', failed: '실행 실패' };
 
 export class CollaborationPanel {
   constructor({ onOpen, onResult }) {
@@ -15,7 +15,7 @@ export class CollaborationPanel {
     get('close').onclick = () => this.close();
     get('source').onchange = (e) => this.selectSource(e.target.value);
     get('save').onclick = () => this.saveMemory();
-    get('reload').onclick = () => { this.loadMemory(); this.status('已载入最新记忆。'); };
+    get('reload').onclick = () => { this.loadMemory(); this.status('최신 메모리 불러옴.'); };
     get('memory').oninput = () => { this.invalidate(); this.updateControls(); };
     get('target').onchange = () => { this.invalidate(); this.updateControls(); };
     get('form').addEventListener('input', () => this.invalidate());
@@ -64,7 +64,7 @@ export class CollaborationPanel {
       return '<option value="' + esc(s.id) + '" title="' + esc(s.cwd) + '">' + esc(label) + '</option>';
     }).join('');
     if (this.sourceOptions !== options) {
-      get('source').innerHTML = options || '<option>暂无项目会话</option>';
+      get('source').innerHTML = options || '<option>프로젝트 세션 없음</option>';
       this.sourceOptions = options;
     }
     get('source').disabled = !options || this.busy;
@@ -91,7 +91,7 @@ export class CollaborationPanel {
     get('workspace').hidden = true;
     get('history').replaceChildren();
     this.historyHtml = null;
-    this.status(sid ? '正在读取项目协作记录…' : '打开有项目目录的会话，或进入演示模式体验协作。');
+    this.status(sid ? '프로젝트 협업 기록 읽는 중…' : '프로젝트 디렉터리가 있는 세션을 열거나 데모 모드로 협업 체험.');
     this.refresh();
   }
 
@@ -111,7 +111,7 @@ export class CollaborationPanel {
       if (!this.data) this.status('');
       this.data = data;
       get('workspace').hidden = false;
-      get('scope').textContent = (data.demo ? '模拟协作 · ' : '只读协作 · ') + data.project.cwd;
+      get('scope').textContent = (data.demo ? '모의 협업 · ' : '읽기 전용 협업 · ') + data.project.cwd;
       if (this.memoryRevision === null || get('memory').value === this.savedMemory) this.loadMemory();
       this.updateControls();
       this.renderHistory();
@@ -134,12 +134,12 @@ export class CollaborationPanel {
     const installed = this.data.capabilities[get('target').value]?.installed;
     const dirty = get('memory').value !== this.savedMemory;
     const changed = this.memoryRevision !== this.data.project.revision;
-    get('capability').textContent = this.data.demo ? '模拟回复' : installed ? '独立会话 · 讨论与评审' : '需安装并登录此 Agent';
+    get('capability').textContent = this.data.demo ? '모의 답변' : installed ? '독립 세션 · 논의·리뷰' : '이 Agent를 설치하고 로그인해야 함';
     get('revision').textContent = 'v' + this.data.project.revision;
     get('save').disabled = this.busy || !dirty || changed;
     get('reload').hidden = !changed;
     get('prepare').disabled = this.busy || dirty;
-    get('prepare').title = dirty ? '请先保存记忆' : '';
+    get('prepare').title = dirty ? '먼저 메모리를 저장하세요' : '';
     get('send').disabled = this.busy || !this.draft || !this.data.capabilities[this.draft.target]?.installed;
     get('source').disabled = this.busy;
     get('memory').disabled = this.busy;
@@ -179,8 +179,8 @@ export class CollaborationPanel {
       Object.assign(this.data.project, project);
       this.loadMemory();
       this.invalidate();
-      this.status('共享记忆已保存。');
-    }, '正在保存共享记忆…');
+      this.status('공유 메모리 저장됨.');
+    }, '공유 메모리 저장 중…');
   }
 
   invalidate() {
@@ -195,11 +195,11 @@ export class CollaborationPanel {
       includeRecent: get('recent').checked, parentId: this.parent?.id,
     }, (draft) => {
       this.draft = draft;
-      get('preview-title').textContent = '发送给 ' + agentName(draft.target) + ' · 记忆 v' + draft.context.memoryRevision;
+      get('preview-title').textContent = '전송 대상 ' + agentName(draft.target) + ' · 메모리 v' + draft.context.memoryRevision;
       get('prompt').textContent = draft.prompt;
       get('preview').hidden = false;
       get('preview-title').focus();
-    }, '正在生成交接预览…');
+    }, '인수인계 미리보기 생성 중…');
   }
 
   send() {
@@ -208,15 +208,15 @@ export class CollaborationPanel {
       this.invalidate();
       this.link(null);
       get('instruction').value = '';
-      this.status('任务已发送。回复会出现在交接记录中。');
+      this.status('작업 전송됨. 답변은 인수인계 기록에 표시됨.');
       get('history').scrollIntoView({ block: 'nearest' });
-    }, '正在发送…');
+    }, '전송 중…');
   }
 
   link(item) {
     this.parent = item;
     get('parent').hidden = !item;
-    get('parent-text').textContent = item ? '附带 ' + agentName(item.target) + ' 的上一棒回复' : '';
+    get('parent-text').textContent = item ? '포함 ' + agentName(item.target) + ' 의 이전 단계 답변' : '';
     this.invalidate();
   }
 
@@ -228,22 +228,22 @@ export class CollaborationPanel {
     if (button.dataset.action === 'relay') {
       this.link(item);
       get('target').value = item.target === 'codex' ? 'claude' : 'codex';
-      get('instruction').value = '请复核上一棒的结论，指出遗漏和下一步。';
+      get('instruction').value = '이전 단계의 결론을 재검토하고 누락된 점과 다음 단계를 짚어 주세요.';
       this.updateControls();
       get('instruction').focus();
     } else {
       const memory = get('memory');
-      const appended = [memory.value, '来自 ' + agentName(item.target) + ' 的协作回复\n' + item.answer].filter(Boolean).join('\n\n');
+      const appended = [memory.value, '출처 ' + agentName(item.target) + ' 의 협업 답변\n' + item.answer].filter(Boolean).join('\n\n');
       get('memory-block').open = true;
       memory.focus();
       if (appended.length > memory.maxLength) {
-        this.status('共享记忆最多 8,000 字符。请先整理记忆，或手动摘录回复。', true);
+        this.status('공유 메모리는 최대 8,000자. 먼저 메모리를 정리하거나 답변을 직접 발췌하세요.', true);
         return;
       }
       memory.value = appended;
       this.invalidate();
       this.updateControls();
-      this.status('已填入记忆编辑框，可修改后保存。');
+      this.status('메모리 편집창에 채움, 수정 후 저장 가능.');
     }
   }
 
@@ -254,22 +254,22 @@ export class CollaborationPanel {
       const action = (kind, title) => '<button class="btn" data-action="' + kind + '" data-id="' + esc(item.id) + '">' + title + '</button>';
       const count = item.context.messages.length;
       const context = [
-        item.context.goal && '来源指令\n' + item.context.goal,
-        item.context.memory && '共享记忆 v' + item.context.memoryRevision + '\n' + item.context.memory,
-        ...item.context.messages.map((m) => (m.role === 'user' ? '用户' : 'Agent') + '\n' + m.text),
-        item.context.previousReply && '上一棒回复\n' + item.context.previousReply,
+        item.context.goal && '출처 지시\n' + item.context.goal,
+        item.context.memory && '공유 메모리 v' + item.context.memoryRevision + '\n' + item.context.memory,
+        ...item.context.messages.map((m) => (m.role === 'user' ? '사용자' : 'Agent') + '\n' + m.text),
+        item.context.previousReply && '이전 단계 답변\n' + item.context.previousReply,
       ].filter(Boolean).join('\n\n');
       return '<article class="collab-record" data-record="' + esc(item.id) + '">' +
         '<header><b>' + chain + '</b><span class="collab-pill ' + item.status + '">' + states[item.status] + '</span></header>' +
         '<p>' + esc(item.instruction) + '</p><small>' + esc(new Date(item.sentAt).toLocaleString()) +
-        ' · 记忆 v' + item.context.memoryRevision + ' · ' + count + ' 条消息' + (item.parentId ? ' · 接力' : '') + '</small>' +
-        (context ? '<details data-fold="context"><summary>查看交接上下文</summary><div class="collab-text">' + esc(context) + '</div></details>' : '') +
+        ' · 메모리 v' + item.context.memoryRevision + ' · ' + count + ' 개 메시지' + (item.parentId ? ' · 릴레이' : '') + '</small>' +
+        (context ? '<details data-fold="context"><summary>인수인계 컨텍스트 보기</summary><div class="collab-text">' + esc(context) + '</div></details>' : '') +
         (item.error ? '<p class="collab-status error">' + esc(item.error) + '</p>' : '') +
-        (item.answer ? '<details data-fold="answer"' + (item === records[0] ? ' open' : '') + '><summary>回复' + (item.truncated ? '（已截断）' : '') + '</summary><div class="collab-text">' +
-          esc(item.answer) + '</div><div class="collab-actions">' + action('relay', '接力给另一位 Agent') + action('memory', '整理进共享记忆') +
-          (this.sources?.some((s) => s.id === item.resultSid) ? action('result', '打开对话') : '') + '</div></details>' : '') +
+        (item.answer ? '<details data-fold="answer"' + (item === records[0] ? ' open' : '') + '><summary>답변' + (item.truncated ? '(잘림)' : '') + '</summary><div class="collab-text">' +
+          esc(item.answer) + '</div><div class="collab-actions">' + action('relay', '다른 Agent에게 릴레이') + action('memory', '공유 메모리로 정리') +
+          (this.sources?.some((s) => s.id === item.resultSid) ? action('result', '대화 열기') : '') + '</div></details>' : '') +
         '</article>';
-    }).join('') || '<p class="hint">发送后，可在这里追踪处理状态和回复。</p>';
+    }).join('') || '<p class="hint">전송 후 여기서 처리 상태와 답변 추적 가능.</p>';
     if (html === this.historyHtml) return;
     const history = get('history');
     const folds = new Map(Array.from(history.querySelectorAll('[data-fold]'), (el) => [el.closest('article').dataset.record + el.dataset.fold, el.open]));

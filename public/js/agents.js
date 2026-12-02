@@ -1,5 +1,5 @@
-// Agent 角色：Claude Code 是陶土色小螃蟹，Codex 是紫色小云朵，其他 agent 是主题色小机器人
-// 模型由 Blender 烘焙（public/assets/props.glb），拆成身体、眼睛、手臂、腿、天线几个部件，这里转动部件做动作
+// Agent 角色：Claude Code 是陶土色小螃蟹，Codex 是紫色小云朵，기타 agent 是主题色小机器人
+// 모델由 Blender 烘焙（public/assets/props.glb），拆成身体、眼睛、手臂、腿、일线几개部건，这里转动部건做动作
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,10 +14,10 @@ function label(cls, html) {
 }
 
 const kindOf = (agent) => (agent === 'claude' || agent === 'codex' ? agent : 'bot');
-const TINTED = ['body', 'head', 'armL', 'armR']; // 机器人的外壳是浅灰的，按主题色上色；面罩、眼睛、天线保持原色
+const TINTED = ['body', 'head', 'armL', 'armR']; // 机器人的外壳是浅灰的，按主题色上色；面罩、眼睛、일线保持원래色
 const partsOf = (kind) => Object.keys(MODELS).filter((k) => k.startsWith(`agent-${kind}_`)).map((k) => [k.slice(kind.length + 7), MODELS[k]]);
 
-/** 烘焙好的角色：每个部件一个网格，原点在转轴上 */
+/** 烘焙好的角色：매개部건월개网格，원래点가동轴上 */
 function figure(agent, color) {
   const kind = kindOf(agent), g = new THREE.Group(), parts = {};
   const tint = kind === 'bot' && bakedMat(MODELS['agent-bot_body'].material.map, color);
@@ -30,7 +30,7 @@ function figure(agent, color) {
   return { g, parts };
 }
 
-/** 子代理小分身：同一个角色缩小，部件合成一个网格，一个分身只画一次 */
+/** 서브에이전트小분身：同월개角色축소，部건合成월개网格，월개분身只画월회 */
 const miniGeo = {};
 function mini(agent, color) {
   const kind = kindOf(agent);
@@ -50,11 +50,11 @@ export class AgentActor {
     this.root = new THREE.Group();
     this.root.position.copy(info.agentPos);
     this.root.userData.pick = { kind: 'agent', agent };
-    this.district.full.add(this.root); // 角色、彩纸、小分身都用街区局部坐标
+    this.district.full.add(this.root); // 角色、彩纸、小분身都用街区局部坐标
     world.pickables.push(this.root);
 
     this.root.add(MODELS.ped.clone());
-    // 底座上的主题色光圈：等你处理时橙色闪，干活时呼吸
+    // 底座上的主题色光圈：처리 대기时橙色闪，干活时呼吸
     this.ringMat = new THREE.MeshBasicMaterial({ color: this.accent, toneMapped: false });
     this.root.add(new THREE.Mesh(new THREE.TorusGeometry(1.76, 0.06, 8, 64).rotateX(Math.PI / 2).translate(0, 0.3, 0), this.ringMat));
 
@@ -75,7 +75,7 @@ export class AgentActor {
 
     const bubble = label('bubble', '!');
     bubble.obj.position.set(0.9, 3.0, 0);
-    bubble.obj.visible = false; // CSS2DRenderer 每帧会改 display，显隐只能用 visible
+    bubble.obj.visible = false; // CSS2DRenderer 매帧会수정 display，显隐只能用 visible
     this.root.add(bubble.obj);
     this.bubble = bubble;
 
@@ -95,7 +95,7 @@ export class AgentActor {
     for (let i = 0; i < N; i++) this.confetti.setColorAt(i, new THREE.Color(palette[i % palette.length]));
     this.district.full.add(this.confetti);
 
-    // 子代理小分身
+    // 서브에이전트小분身
     this.minis = [];
     this.miniGroup = new THREE.Group();
     this.miniGroup.position.copy(info.center);
@@ -109,7 +109,7 @@ export class AgentActor {
     this.face = 0;
   }
 
-  /** 汇总该 agent 名下所有会话的状态 */
+  /** 汇总该 agent 名下所有세션的状态 */
   setSessions(list) {
     const c = { working: 0, waiting: 0, stalled: 0, done: 0, idle: 0, sleep: 0 };
     let subs = 0;
@@ -119,9 +119,9 @@ export class AgentActor {
     this.state = st;
     this.counts = c;
     const parts = [];
-    if (c.working + c.stalled) parts.push(`${c.working + c.stalled} 运行中`);
-    if (c.waiting) parts.push(`<em>${c.waiting} 等你</em>`);
-    if (!parts.length) parts.push(awake ? '待命' : '休眠');
+    if (c.working + c.stalled) parts.push(`${c.working + c.stalled} 실행 중`);
+    if (c.waiting) parts.push(`<em>${c.waiting} 응답 대기</em>`);
+    if (!parts.length) parts.push(awake ? '대기' : '잠듦');
     this.nameEl.querySelector('span').innerHTML = ' · ' + parts.join(' · ');
     this.summary = parts.join(' · ').replace(/<[^>]+>/g, '');
     this.bubble.obj.visible = !!c.waiting;
@@ -152,14 +152,14 @@ export class AgentActor {
     this.bits.splice(0, Math.max(0, this.bits.length - 80));
   }
   flinch() { this.shakeT = 0; }
-  /** 有一次性动作（跳、转圈、抖、彩纸、转身）在播：要按较高帧率继续画 */
+  /** 有월회性动作（跳、转圈、抖、彩纸、转身）在播：要按较高帧率继续画 */
   busy() { return this.hopT < 1 || this.spinT < 1 || this.shakeT < 1 || this.bits.length > 0 || this.turning; }
-  /** 完全静止：没在干活、没在等你、没有子代理在转、没有动作在播。静止时不需要重画 */
+  /** 完全静止：没在干活、没在응답 대기、没有서브에이전트가동、没有动作在播。静止时不需要重画 */
   calm() { return this.state !== 'working' && this.state !== 'waiting' && !this.minis.length && !this.busy(); }
 
   update(dt, t, camera) {
     const P = this.parts, st = this.state;
-    // 朝向镜头（模型正面是 +z）
+    // 朝向镜头（모델正面是 +z）
     const o = this.district.group.position;
     const want = Math.atan2(camera.position.x - o.x - this.root.position.x, camera.position.z - o.z - this.root.position.z);
     let d = want - this.face;
@@ -176,10 +176,10 @@ export class AgentActor {
     if (this.hopT < 1) { this.hopT = Math.min(1, this.hopT + dt / 0.45); y += Math.sin(this.hopT * Math.PI) * 0.6; }
     if (this.spinT < 1) { this.spinT = Math.min(1, this.spinT + dt / 1.1); rotY = this.spinT * Math.PI * 2; y += Math.sin(this.spinT * Math.PI) * 0.9; }
     if (this.shakeT < 1) { this.shakeT = Math.min(1, this.shakeT + dt / 0.6); rotZ = Math.sin(this.shakeT * 40) * 0.15 * (1 - this.shakeT); }
-    this.model.position.y = y; // 烘焙的模型自带站在底座上的高度
+    this.model.position.y = y; // 烘焙的모델自带站在底座上的高度
     this.model.rotation.set(0, this.face + rotY, rotZ);
 
-    // 干活时小腿交替踏步、两手轮流敲键盘；等你处理时举右手招呼；撒彩纸时两手高举
+    // 干活时小腿交替踏步、两手턴流敲键盘；처리 대기时举右手招呼；撒彩纸时两手高举
     P.legs.forEach((l, i) => { l.rotation.x = working ? Math.sin(t * 14 + i * 1.7) * 0.4 : 0; });
     P.arms.forEach((a, i) => {
       const side = Math.sign(a.position.x);
@@ -198,7 +198,7 @@ export class AgentActor {
     const glow = st === 'waiting' ? 0.75 + 0.25 * Math.sin(t * 6) : working ? 0.7 + Math.sin(t * 3) * 0.2 : 0.45;
     this.ringMat.color.set(st === 'waiting' ? '#f08c2e' : this.accent).multiplyScalar(glow);
 
-    // 子代理绕广场转圈
+    // 서브에이전트绕广场转圈
     this.minis.forEach((m, i) => {
       const a = t * 0.5 + m.userData.phase * Math.PI * 2;
       const r = this.info.center.distanceTo(this.root.position) + 0.2;

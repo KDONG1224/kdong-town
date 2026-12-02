@@ -1,4 +1,4 @@
-// 包裹物流：每次工具调用是一个包裹，工厂 → 传送带 → 中转站 → Agent 工作台 → 托盘（失败进次品箱）
+// 소포物流：매회도구 호출是월개소포，工厂 → 传送带 → 중계소 → Agent 工作台 → 위탁盘（失败进회品箱）
 import * as THREE from 'three';
 import { HUB, BELT_Y } from './layout.js';
 import { CAT } from './util.js';
@@ -27,23 +27,23 @@ export class ParcelSystem {
     this.seeded = false;
   }
 
-  // ---------- 包裹对象 ----------
+  // ---------- 소포对象 ----------
   make(cat, sub, D) {
     let m = this.pool.pop();
     if (!m) {
-      // 烘焙好的纸箱 + 胶带；每个包裹自带一份材质，好单独上品类色、发亮、淡出
+      // 烘焙好的纸箱 + 胶带；매개소포自带월份材质，好单独上品类色、发亮、淡出
       m = new THREE.Group();
       for (const name of ['parcel', 'tape']) {
         const part = MODELS[name].clone();
         part.material = bakedMat(part.material.map);
-        part.position.y = -BOX / 2; // 模型以箱底为原点，这里以箱子中心为原点
+        part.position.y = -BOX / 2; // 모델以箱底为원래点，这里以箱子中心为원래点
         m.add(part);
       }
     }
     this.paint(m, '#ffffff', CAT[cat]?.color || CAT.other.color, 1);
     m.scale.setScalar(sub ? 0.7 : 1);
     m.visible = true;
-    D.full.add(m); // 包裹挂在街区下，坐标都是街区局部坐标
+    D.full.add(m); // 소포挂在街区下，坐标都是街区局部坐标
     return m;
   }
 
@@ -83,7 +83,7 @@ export class ParcelSystem {
     this.paint(p.mesh, '#e8a49c', ERROR_COLOR, 1);
   }
 
-  /** 纸箱底色、胶带色、透明度；颜色乘上当前昼夜调色 */
+  /** 纸箱底色、胶带色、透明度；색상乘上当전낮/밤调色 */
   paint(m, box, tape, opacity) {
     const shade = this.world.shade;
     m.children.forEach((c, i) => {
@@ -95,7 +95,7 @@ export class ParcelSystem {
     });
   }
 
-  /** 进行中的包裹微微发亮 */
+  /** 进行中的소포微微发亮 */
   glow(p, k) {
     const mat = p.mesh.children[0].material;
     mat.color.copy(mat.userData.tint).multiplyScalar(1 + k).multiply(this.world.shade);
@@ -103,7 +103,7 @@ export class ParcelSystem {
 
   y(p) { return BELT_Y + BOX / 2 * p.s; }
 
-  // ---------- 事件入口 ----------
+  // ---------- 이벤트入口 ----------
   onEvent(ev) {
     if (ev.kind === 'toolStart') {
       if (ev.toolId) this.spawn(ev.toolId, ev);
@@ -129,7 +129,7 @@ export class ParcelSystem {
     if (isError) this.paintError(p);
   }
 
-  /** 用快照兜底：会话已没有进行中的工具时，它名下没完成的包裹都算完成 */
+  /** 用快照兜底：세션已没有进行中的도구时，它名下没完成的소포都算完成 */
   reconcile(sessions) {
     const byId = new Map(sessions.map((s) => [s.id, s]));
     if (!this.seeded) {
@@ -155,7 +155,7 @@ export class ParcelSystem {
 
   pickables() { return [...this.items.values()].map((p) => p.mesh); }
 
-  /** 有包裹在路上（传送带、跳跃、发货、次品）；静止在工作台和托盘上的不算 */
+  /** 有소포在路上（传送带、跳跃、发货、회品）；静止在工作台和위탁盘上的不算 */
   moving() { for (const p of this.items.values()) if (p.state !== 'bench' && p.state !== 'pallet') return true; return false; }
 
   // ---------- 位置 ----------
@@ -197,7 +197,7 @@ export class ParcelSystem {
     this.hop(p, p.mesh.position, spot, 'bench', 0.5, 1.2);
   }
 
-  /** 工作台上的包裹按顺序重新排位（有包裹离开后补位） */
+  /** 工作台上的소포按顺序重新排位（有소포离켜기후补位） */
   relayoutBench(agent) {
     this.world.districts[agent].bench.forEach((q, i) => {
       if (q.state === 'bench') q.mesh.position.copy(this.benchSpot(q, i));
@@ -250,7 +250,7 @@ export class ParcelSystem {
     }
   }
 
-  // ---------- 每帧 ----------
+  // ---------- 매帧 ----------
   update(dt, t) {
     const ds = this.world.districts;
     const k = this.items.size > 60 ? 2.5 : 1;
@@ -295,7 +295,7 @@ export class ParcelSystem {
           if (p.next === 'reject') p.t = 0;
         }
       } else if (p.state === 'bench') {
-        // 进行中的包裹发一点光；完成后至少停 0.5 秒再搬去托盘
+        // 进行中的소포发월点光；完成후至少停 0.5 초再搬去위탁盘
         this.glow(p, p.done ? 0 : 0.18 + 0.12 * Math.sin(t * 5 + p.slot));
         if (p.done && now - Math.max(p.doneAt, p.benchAt) > 500 / this.timeScale) { this.glow(p, 0); this.leaveBench(p); }
       } else if (p.state === 'reject') {

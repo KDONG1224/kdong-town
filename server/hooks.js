@@ -1,4 +1,4 @@
-// 事件名归一化思路参考 pixel-agents（MIT, Copyright (c) 2026 Pablo De Lucca），见 THIRD_PARTY_NOTICES.md
+// 이벤트名归월化思路参考 pixel-agents（MIT, Copyright (c) 2026 Pablo De Lucca），见 THIRD_PARTY_NOTICES.md
 import { toolLabel, toolCategory, clip } from './util.js';
 
 export const AGENT_ID = /^[a-z0-9][a-z0-9_.-]{0,31}$/;
@@ -6,9 +6,9 @@ const KINDS = new Set(['meta', 'turnStart', 'toolStart', 'toolEnd', 'tokens', 't
 const FIELDS = ['cwd', 'title', 'model', 'prompt', 'permissionMode', 'tool', 'toolId', 'cat', 'label', 'isError', 'errorText', 'input', 'output', 'cacheRead', 'cacheWrite', 'reason', 'text', 'sub', 'role', 'channel', 'messageId'];
 
 /**
- * 有日志适配器的 agent（Claude Code / Codex）：hooks 只补日志里拿不准的“状态”，工具与 token 以日志为准，避免算两次。
- * 其他 agent 没有日志可读：hooks 就是全部来源，工具、回合都从这里来。
- * 事件名兼容 Claude Code 系（PreToolUse…）与 Gemini CLI 系（BeforeTool…）。
+ * 有일志适配器的 agent（Claude Code / Codex）：hooks 只补일志里拿不准的“状态”，도구与 token 以일志为准，避免算两회。
+ * 기타 agent 没有일志可읽기：hooks 就是전체来源，도구、回合都从这里来。
+ * 이벤트名兼容 Claude Code 系（PreToolUse…）与 Gemini CLI 系（BeforeTool…）。
  */
 export function applyHook(store, agent, body) {
   const sid = body.session_id || body.sessionId;
@@ -20,14 +20,14 @@ export function applyHook(store, agent, body) {
   const toolId = body.tool_use_id || body.tool_call_id || tool;
   switch (event) {
     case 'PermissionRequest':
-      store.apply({ ...base, kind: 'wait', source: 'hook', toolId: body.tool_use_id, reason: `等你批准：${toolLabel(tool, body.tool_input)}` });
+      store.apply({ ...base, kind: 'wait', source: 'hook', toolId: body.tool_use_id, reason: `승인 대기: ${toolLabel(tool, body.tool_input)}` });
       return true;
     case 'Notification': {
       const type = body.notification_type || '';
-      if (type === 'permission_prompt' || /permission|approve|批准/i.test(body.message || '')) {
-        store.apply({ ...base, kind: 'wait', source: 'hook', reason: body.message || '等你批准' });
+      if (type === 'permission_prompt' || /permission|approve|승인/i.test(body.message || '')) {
+        store.apply({ ...base, kind: 'wait', source: 'hook', reason: body.message || '승인 대기' });
       } else if (type === 'elicitation_dialog') {
-        store.apply({ ...base, kind: 'wait', source: 'hook', reason: body.message || '等你回答' });
+        store.apply({ ...base, kind: 'wait', source: 'hook', reason: body.message || '답변 대기' });
       }
       return true;
     }
@@ -67,8 +67,8 @@ export function applyHook(store, agent, body) {
 }
 
 /**
- * 通用推送：POST /api/ingest，body 是一个事件、事件数组，或 { agent, name, color, events: [...] }。
- * 事件字段与 Store.apply 一致：{ agent, sid, kind, ts?, cwd?, tool?, toolId?, ... }，返回收下的条数。
+ * 通用推送：POST /api/ingest，body 是월개이벤트、이벤트数组，或 { agent, name, color, events: [...] }。
+ * 이벤트字段与 Store.apply 월致：{ agent, sid, kind, ts?, cwd?, tool?, toolId?, ... }，返回收下的条数。
  */
 export function ingest(store, body) {
   const list = Array.isArray(body) ? body : Array.isArray(body.events) ? body.events : [body];
@@ -84,7 +84,7 @@ export function ingest(store, body) {
     for (const k of FIELDS) if (raw[k] != null) ev[k] = raw[k];
     if (ev.kind === 'toolStart' || ev.kind === 'toolEnd') ev.toolId = String(ev.toolId || ev.tool || 'tool');
     if (ev.kind === 'toolStart') {
-      ev.tool = String(ev.tool || '工具');
+      ev.tool = String(ev.tool || '도구');
       ev.cat ||= toolCategory(ev.tool);
       ev.label = clip(ev.label || toolLabel(ev.tool, ev.input), 60);
     }

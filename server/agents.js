@@ -1,4 +1,4 @@
-// 本机 agent：检测装了哪些 AI 编程 agent 的命令行工具，管理用户手动添加的 agent（存在 ~/.agent-town/agents.json）
+// 本机 agent：检测装了哪些 AI 编程 agent 的명령行도구，管理사용자手动추가的 agent（存在 ~/.agent-town/agents.json）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { AGENT_ID } from './hooks.js';
 const HOME = os.homedir();
 const FILE = path.join(HOME, '.agent-town', 'agents.json');
 
-// 常见的 AI 编程 agent：命令名 + 配置目录（任一存在就算装了）
+// 常见的 AI 编程 agent：명령名 + 配置디렉터리（任월存在就算装了）
 const KNOWN = [
   { id: 'claude', name: 'Claude Code', color: '#e07a5f', bins: ['claude'], dirs: ['.claude'] },
   { id: 'codex', name: 'Codex', color: '#7b7cff', bins: ['codex'], dirs: ['.codex'] },
@@ -23,7 +23,7 @@ const KNOWN = [
   { id: 'kiro', name: 'Kiro CLI', color: '#7b4ce0', bins: ['kiro-cli'], dirs: ['.kiro'] },
 ];
 
-/** 去 PATH 和常见安装目录里找命令 */
+/** 去 PATH 和常见安装디렉터리里검색명령 */
 function which(bin) {
   const dirs = new Set([...(process.env.PATH || '').split(path.delimiter), '/opt/homebrew/bin', '/usr/local/bin', path.join(HOME, '.local/bin'),
     path.join(HOME, '.npm-global/bin'), path.join(HOME, '.bun/bin'), path.join(HOME, '.cargo/bin'), path.join(HOME, '.volta/bin')]);
@@ -47,25 +47,25 @@ export function detectAgents(store) {
 const load = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return []; } };
 const save = (list) => { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(list, null, 2)); };
 
-/** 启动时把手动添加过的 agent 登记回来 */
+/** 启动时把手动추가过的 agent 登记回来 */
 export function loadManualAgents(store) {
   for (const a of load()) if (AGENT_ID.test(a.id)) store.agent(a.id, { ...a, manual: true });
 }
 
 export function addAgent(store, { id, name, color }) {
   id = String(id || '').toLowerCase();
-  if (!AGENT_ID.test(id)) throw new Error('agent 标识只能用小写字母、数字和 _.-，最长 32 个字符');
+  if (!AGENT_ID.test(id)) throw new Error('agent 식별자는 소문자, 숫자, _.-만 가능, 최대 32자');
   const known = KNOWN.find((k) => k.id === id);
   const a = store.agent(id, { name: name || known?.name || id, color: color || known?.color, manual: true });
   save([...load().filter((x) => x.id !== id), { id, name: a.name, color: a.color }]);
   return a;
 }
 
-/** 移除手动添加的 agent（连同它推送过来的会话）；读本机日志的 agent 不能移除 */
+/** 제거手动추가的 agent（连同它推送过来的세션）；로컬 로그 읽기的 agent 不能제거 */
 export function removeAgent(store, id) {
   const a = store.agents.get(id);
   if (!a) return false;
-  if (a.log) throw new Error(`${a.name} 读的是本机日志，不能移除`);
+  if (a.log) throw new Error(`${a.name} 로컬 로그를 읽는 항목이라 제거 불가`);
   store.agents.delete(id);
   for (const [sid, s] of store.sessions) if (s.agent === id) store.sessions.delete(sid);
   save(load().filter((x) => x.id !== id));

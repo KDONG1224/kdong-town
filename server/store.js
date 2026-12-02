@@ -6,22 +6,22 @@ const RING_MS = 24 * 3600e3;
 const RING_MAX = 30000;
 const DAYS_KEEP = 31;
 
-const WAIT_GUESS_MS = 8000; // 非长耗时工具挂起超过 8s 视为在等批准
-const STALL_MS = 10 * 60e3; // 运行中 10 分钟无动静 = 需留意
-const ABANDON_MS = 2 * 3600e3; // 运行中 2 小时无动静 = 视为已中断
-const DONE_MS = 30 * 60e3; // 结束 30 分钟内显示“刚完成”
-const SLEEP_MS = 6 * 3600e3; // 6 小时无动静 = 休眠，不在小镇里显示
+const WAIT_GUESS_MS = 8000; // 非长耗时도구挂起超过 8s 视为在等批准
+const STALL_MS = 10 * 60e3; // 실행 중 10 분无动静 = 주의 필요
+const ABANDON_MS = 2 * 3600e3; // 실행 중 2 시간无动静 = 视为중단됨
+const DONE_MS = 30 * 60e3; // 结束 30 분内显示“방금 완료”
+const SLEEP_MS = 6 * 3600e3; // 6 시간无动静 = 잠듦，不在小镇里显示
 
 const emptyBucket = () => ({ prompts: 0, turns: 0, tools: 0, errors: 0, tokens: 0, output: 0, cacheRead: 0, minutes: new Set(), cats: {} });
 
-/** 会话状态、按日统计与事件环形缓冲 */
+/** 세션状态、按일统计与이벤트环形缓冲 */
 export class Store {
   constructor() {
     this.sessions = new Map();
     this.agents = new Map(); // id -> { id, name, color, log }
     this.days = new Map(); // date -> { agent -> { project -> bucket } }
     this.ring = [];
-    this.live = false; // 初次全量读取期间不推送
+    this.live = false; // 初회全量읽기期间不推送
     this.listeners = new Set();
     this.seq = 0;
     this.dirty = true;
@@ -43,7 +43,7 @@ export class Store {
     return s;
   }
 
-  /** 登记 agent 的显示名与颜色；log = 有本机日志适配器（hooks 只补状态） */
+  /** 登记 agent 的显示名与색상；log = 有로컬 로그适配器（hooks 只补状态） */
   agent(id, meta = {}) {
     const a = this.agents.get(id) || { id, name: id, color: '', log: false };
     if (meta.name) a.name = clip(meta.name, 24);
@@ -61,12 +61,12 @@ export class Store {
     return (a[project] ||= emptyBucket());
   }
 
-  /** 统一入口：所有来源（日志 / hooks）都转成事件交给这里 */
+  /** 统월入口：所有来源（일志 / hooks）都转成이벤트넘기기这里 */
   apply(ev) {
     if (!this.agents.has(ev.agent)) this.agent(ev.agent);
     const s = this.session(ev.sid, ev.agent);
     const ts = ev.ts || Date.now();
-    // 日志 / hooks 重复交付的同一工具事件只计一次。
+    // 일志 / hooks 重复交付的同월도구이벤트只计월회。
     if (ev.kind === 'toolStart' && (s.pending.has(ev.toolId) || s.turn?.calls.get(ev.toolId)?.started)) return;
     if (ev.kind === 'toolEnd' && s.turn?.calls.get(ev.toolId)?.ended) return;
     const pending = s.pending.get(ev.toolId);
@@ -85,7 +85,7 @@ export class Store {
     if (activity && ts > s.lastActivity) s.lastActivity = ts;
     const b = activity ? this.bucket(ts, s.agent, project) : null;
     if (b) b.minutes.add(localMinute(ts));
-    let out = null; // 进入环形缓冲 / 推送给前端的事件
+    let out = null; // 进入环形缓冲 / 推送给전端的이벤트
 
     switch (ev.kind) {
       case 'message':
@@ -124,7 +124,7 @@ export class Store {
         s.softWait = null;
         if (s.hookWait && (!s.hookWait.toolId || s.hookWait.toolId === ev.toolId || !p)) s.hookWait = null;
         const dur = p ? ts - p.ts : 0;
-        const tool = p?.tool || ev.tool || '工具';
+        const tool = p?.tool || ev.tool || '도구';
         if (p) {
           const st = s.toolStats.get(tool) || { n: 0, total: 0, max: 0, errors: 0 };
           st.n++; st.total += dur; st.max = Math.max(st.max, dur);
@@ -171,7 +171,7 @@ export class Store {
         break;
       case 'error':
         b.errors++;
-        s.lastError = { tool: '运行', label: clip(ev.text, 60), ts, text: clip(ev.text, 160) };
+        s.lastError = { tool: '실행', label: clip(ev.text, 60), ts, text: clip(ev.text, 160) };
         out = { kind: 'toolEnd', tool: 'error', cat: 'other', label: clip(ev.text, 40), isError: true, dur: 0 };
         break;
     }
@@ -188,7 +188,7 @@ export class Store {
   }
 
   status(s, now = Date.now()) {
-    if (s.ended && !s.turnActive) return { status: 'sleep', reason: '已退出' };
+    if (s.ended && !s.turnActive) return { status: 'sleep', reason: '종료됨' };
     const idleFor = now - s.lastActivity;
     if (s.hookWait) return { status: 'waiting', reason: s.hookWait.reason };
     if (s.softWait) return { status: 'waiting', reason: s.softWait.reason };
@@ -197,17 +197,17 @@ export class Store {
         if (p.sub) continue;
         if (ASK_TOOLS.has(p.tool)) return { status: 'waiting', reason: p.label };
       }
-      // 无新事件不能证明执行已结束；超过阈值仍标为需留意。
-      if (idleFor > STALL_MS) return { status: 'stalled', reason: `${Math.round(idleFor / 60e3)} 分钟无新活动${idleFor >= ABANDON_MS ? '，结束情况未知' : ''}` };
+      // 无新이벤트不能证明실행已结束；超过阈值仍标为주의 필요。
+      if (idleFor > STALL_MS) return { status: 'stalled', reason: `${Math.round(idleFor / 60e3)} 분간 새 활동 없음${idleFor >= ABANDON_MS ? ', 종료 상태 알 수 없음' : ''}` };
       if (s.permissionMode !== 'bypassPermissions') {
         for (const p of s.pending.values()) {
           if (p.sub || LONG_TOOLS.has(p.tool) || p.tool.startsWith('mcp__')) continue;
-          if (now - p.ts > WAIT_GUESS_MS && (s.permissionMode !== 'acceptEdits' || p.cat !== 'edit')) return { status: 'waiting', reason: `可能在等你批准：${p.label}`, guess: true };
+          if (now - p.ts > WAIT_GUESS_MS && (s.permissionMode !== 'acceptEdits' || p.cat !== 'edit')) return { status: 'waiting', reason: `승인 대기 중일 수 있음: ${p.label}`, guess: true };
         }
       }
       return { status: 'working', reason: '' };
     }
-    if (s.lastTurnEndAt && now - s.lastTurnEndAt < DONE_MS) return { status: 'done', reason: s.lastTurnEndReason === 'interrupted' ? '已中断' : s.lastTurnEndReason === 'done' ? '本轮已结束' : '本轮异常结束' };
+    if (s.lastTurnEndAt && now - s.lastTurnEndAt < DONE_MS) return { status: 'done', reason: s.lastTurnEndReason === 'interrupted' ? '중단됨' : s.lastTurnEndReason === 'done' ? '이번 턴 종료됨' : '이번 턴 비정상 종료' };
     if (idleFor > SLEEP_MS) return { status: 'sleep', reason: '' };
     return { status: 'idle', reason: '' };
   }
@@ -231,7 +231,7 @@ export class Store {
       const st = this.status(s, now);
       const subs = [...s.pending.values()].filter((p) => p.cat === 'task' && !p.sub).map((p) => ({ label: p.label, since: p.ts }));
       sessions.push({
-        id: s.id, agent: s.agent, title: s.title || s.firstPrompt || '未命名会话', project: projectName(s.cwd), cwd: s.cwd,
+        id: s.id, agent: s.agent, title: s.title || s.firstPrompt || '이름 없는 세션', project: projectName(s.cwd), cwd: s.cwd,
         model: s.model, permissionMode: s.permissionMode, status: st.status, reason: st.reason, guess: !!st.guess,
         lastActivity: s.lastActivity, createdAt: s.createdAt, turnStartedAt: s.turnActive ? s.turnStartedAt : 0,
         lastTurnEndAt: s.lastTurnEndAt, lastPrompt: s.lastPrompt, current: this.currentTool(s), subagents: subs,
@@ -277,7 +277,7 @@ export class Store {
     if (!s) return null;
     const snap = this.snapshot().sessions.find((x) => x.id === id);
     const tools = [...s.toolStats.entries()].map(([tool, st]) => ({ tool, n: st.n, avg: Math.round(st.total / st.n), max: st.max, errors: st.errors })).sort((a, b) => b.n - a.n);
-    return { ...snap, id: s.id, title: s.title || s.firstPrompt || '未命名会话',
+    return { ...snap, id: s.id, title: s.title || s.firstPrompt || '이름 없는 세션',
       turnSummary: s.turn?.summary(this.status(s), Date.now()) || null,
       tools, timeline: this.events(0, id).slice(-120), today: toPlain(this.todayOf(s) || emptyBucket()) };
   }
@@ -306,7 +306,7 @@ function sumBuckets(list) {
     for (const [k, v] of Object.entries(b.cats || {})) r.cats[k] = (r.cats[k] || 0) + v;
   }
   if (minuteSets.length) {
-    // 同一分钟里多个会话并行只算一分钟“在岗”
+    // 同월분里多개 세션并行只算월분“在岗”
     const u = new Set();
     for (const m of minuteSets) for (const x of m) u.add(x);
     r.minutes += u.size;

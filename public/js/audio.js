@@ -1,4 +1,4 @@
-// 原创本地合成音：无媒体下载，音乐与提示音走独立音量通道。
+// 원래创本地合成音：无媒体下载，音乐与提示音走独立음량通道。
 const CHORDS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]];
 const PATTERN = [0, 1, 2, 3, 2, 1, 3, 2];
 const level = (value, fallback) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
@@ -42,10 +42,10 @@ export class TownAudio {
   }
 
   get musicState() {
-    if (!this.settings.music) return '关';
-    if (this.unavailable) return '不可用';
-    if (!this.ctx || this.ctx.state !== 'running') return '待点击';
-    return this.hidden ? '后台暂停' : '播放中';
+    if (!this.settings.music) return '끄기';
+    if (this.unavailable) return '사용 불가';
+    if (!this.ctx || this.ctx.state !== 'running') return '클릭 대기';
+    return this.hidden ? '백그라운드 일시정지' : '재생 중';
   }
 
   setHidden(hidden) { this.hidden = hidden; this.syncMusic(); }
@@ -74,7 +74,7 @@ export class TownAudio {
 
   schedule() {
     const now = this.ctx.currentTime;
-    // 后台节流或电脑休眠后跳过错过的节拍，不集中补播。
+    // 후台节流或电脑잠듦후跳过错过的节拍，不集中补播。
     if (this.nextNote < now) this.nextNote = now + 0.04;
     while (this.nextNote < now + 0.4) {
       const chord = CHORDS[Math.floor(this.step / 8) % CHORDS.length];

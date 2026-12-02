@@ -8,7 +8,7 @@ const run = promisify(execFile);
 const AGENTS_DIR = path.join(os.homedir(), 'Library', 'LaunchAgents');
 const AGENT_HINT = /claude|codex|agent|llm|openai|anthropic/i;
 
-/** 本机定时任务总览：crontab + 用户 LaunchAgents，算出下次运行时间 */
+/** 本机예약 작업总览：crontab + 사용자 LaunchAgents，算出下회실행时间 */
 export async function listSchedules() {
   const items = [];
   try {
@@ -44,9 +44,9 @@ export async function listSchedules() {
         next = Math.min(...list.map(nextCalendar).filter(Boolean)) || null;
       } else if (p.StartInterval) {
         schedule = `every ${p.StartInterval}s`;
-        human = `每 ${fmtInterval(p.StartInterval)}`;
+        human = `매 ${fmtInterval(p.StartInterval)}`;
       } else if (p.RunAtLoad || p.KeepAlive) {
-        human = p.KeepAlive ? '常驻' : '登录时运行';
+        human = p.KeepAlive ? '상시' : '로그인 시 실행';
       } else continue;
       items.push({ source: 'launchd', name: p.Label || f, command: cmd, schedule, human, next, enabled: !p.Disabled, agentRelated: AGENT_HINT.test(cmd + (p.Label || '')) });
     } catch {}
@@ -75,7 +75,7 @@ function parseField(f, min, max) {
   return set;
 }
 
-/** 5 段 cron 的下次运行时间（按本机时区解释，cron 本身就是这么跑的） */
+/** 5 段 cron 的下회실행时间（按本机时区解释，cron 本身就是这么跑的） */
 export function nextCron(expr, from = Date.now()) {
   expr = MACROS[expr] || expr;
   if (expr.startsWith('@')) return null;
@@ -98,23 +98,23 @@ export function nextCron(expr, from = Date.now()) {
   return null;
 }
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 function humanCron(expr) {
   expr = MACROS[expr] || expr;
   const [mi, h, dom, mon, dow] = expr.split(/\s+/);
   const t = /^\d+$/.test(h) && /^\d+$/.test(mi) ? `${h.padStart(2, '0')}:${mi.padStart(2, '0')}` : null;
-  if (t && dom === '*' && mon === '*' && dow === '*') return `每天 ${t}`;
-  if (t && dom === '*' && mon === '*' && /^\d$/.test(dow)) return `每周${WEEK[+dow % 7]} ${t}`;
-  if (mi === '0' && h === '*' && dom === '*') return '每小时整点';
-  if (/^\*\/\d+$/.test(mi) && h === '*') return `每 ${mi.slice(2)} 分钟`;
+  if (t && dom === '*' && mon === '*' && dow === '*') return `매일 ${t}`;
+  if (t && dom === '*' && mon === '*' && /^\d$/.test(dow)) return `매주${WEEK[+dow % 7]} ${t}`;
+  if (mi === '0' && h === '*' && dom === '*') return '매시 정각';
+  if (/^\*\/\d+$/.test(mi) && h === '*') return `매 ${mi.slice(2)} 분`;
   return expr;
 }
 
 function calendarHuman(c) {
-  const t = c.Hour !== undefined ? `${String(c.Hour).padStart(2, '0')}:${String(c.Minute || 0).padStart(2, '0')}` : `每小时第 ${c.Minute || 0} 分`;
-  if (c.Weekday !== undefined) return `每周${WEEK[c.Weekday % 7]} ${t}`;
-  if (c.Day !== undefined) return `每月 ${c.Day} 日 ${t}`;
-  return c.Hour !== undefined ? `每天 ${t}` : t;
+  const t = c.Hour !== undefined ? `${String(c.Hour).padStart(2, '0')}:${String(c.Minute || 0).padStart(2, '0')}` : `매시 ${c.Minute || 0} 분`;
+  if (c.Weekday !== undefined) return `매주${WEEK[c.Weekday % 7]} ${t}`;
+  if (c.Day !== undefined) return `매월 ${c.Day} 일 ${t}`;
+  return c.Hour !== undefined ? `매일 ${t}` : t;
 }
 
 function nextCalendar(c) {
@@ -123,8 +123,8 @@ function nextCalendar(c) {
 }
 
 function fmtInterval(s) {
-  if (s % 86400 === 0) return `${s / 86400} 天`;
-  if (s % 3600 === 0) return `${s / 3600} 小时`;
-  if (s % 60 === 0) return `${s / 60} 分钟`;
-  return `${s} 秒`;
+  if (s % 86400 === 0) return `${s / 86400} 일`;
+  if (s % 3600 === 0) return `${s / 3600} 시간`;
+  if (s % 60 === 0) return `${s / 60} 분`;
+  return `${s} 초`;
 }

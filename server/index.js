@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { Store } from './store.js';
 import { Tailer } from './tail.js';
 import { ClaudeSource } from './claude.js';
-import { CodexSource } from './codex.js';
 import { applyHook, ingest, AGENT_ID } from './hooks.js';
 import { listSchedules } from './schedule.js';
 import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.js';
@@ -21,6 +20,8 @@ const PUBLIC = path.join(ROOT, 'public');
 const THREE = path.join(ROOT, 'node_modules', 'three');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
+// kdong: tailscale serve 로 들어오는 이름 허용 (TOWN_HOSTS=oracle-wonsik.taild3d17a.ts.net)
+for (const h of (process.env.TOWN_HOSTS || '').split(',').filter(Boolean)) { HOSTS.add(h); ORIGINS.add(`https://${h}`); }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
@@ -28,27 +29,26 @@ const store = new Store();
 const demo = new Demo();
 const conversations = new ConversationReader();
 const tailer = new Tailer();
-// 日志适配器：每个都实现 poll()，新增一种 agent 日志就在这里加一个
-const sources = [new ClaudeSource(store, tailer), new CodexSource(store, tailer)];
+// 일志适配器：매개都实现 poll()，新增월种 agent 일志就在这里加월개
+const sources = [new ClaudeSource(store, tailer)]; // kdong: Codex 안 씀
 store.agent('claude', { name: 'Claude Code', color: '#e07a5f', log: true });
-store.agent('codex', { name: 'Codex', color: '#7b7cff', log: true });
-loadManualAgents(store); // 用户手动添加过的 agent
+loadManualAgents(store); // 사용자手动추가过的 agent
 
 const t0 = Date.now();
 for (const s of sources) await s.poll();
 store.live = true;
-console.log(`[agent-town] 读完最近 31 天日志：${store.sessions.size} 个会话，用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+console.log(`[agent-town] 최근 31일 로그 읽기 완료: ${store.sessions.size} 개 세션, 소요  ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
 let polling = false;
 setInterval(async () => {
   if (polling) return;
   polling = true;
-  try { for (const s of sources) await s.poll(); } catch (e) { console.error('[agent-town] 轮询失败', e); }
+  try { for (const s of sources) await s.poll(); } catch (e) { console.error('[agent-town] 폴링 실패', e); }
   polling = false;
 }, 1000);
 setInterval(() => store.prune(), 10 * 60e3);
 
-// SSE：事件即时推送，状态快照最多每秒一次
+// SSE：이벤트即时推送，状态快照最多매초월회
 const clients = new Map(); // response -> 是否为演示数据流
 const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
 const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
@@ -102,12 +102,12 @@ const server = http.createServer(async (req, res) => {
   const activeCollaboration = isDemo ? demoCollaboration : collaboration;
   try {
     if (req.method === 'POST') {
-      // hook 脚本不带 Origin；浏览器请求必须来自本页面
+      // hook 脚本不带 Origin；탐색器请求必须출처本页面
       const origin = req.headers.origin;
       if (origin && !ORIGINS.has(origin)) return json(res, { error: 'bad origin' }, 403);
       const body = await readBody(req);
       if (p === '/api/demo') {
-        if (!['start', 'ensure'].includes(body.action)) return json(res, { error: '未知演示操作' }, 400);
+        if (!['start', 'ensure'].includes(body.action)) return json(res, { error: '알 수 없는 데모 동작' }, 400);
         if (body.action === 'start' || !demo.sid) {
           const resetting = demoCollaboration.reset();
           const initial = demo.start();
@@ -116,21 +116,23 @@ const server = http.createServer(async (req, res) => {
         }
         return json(res, demo.snapshot());
       }
-      // 演示协作只访问隔离内存；不调用真实 CLI 或写入真实共享记忆。
+      // 演示协作只访问隔离内存；不호출真实 CLI 或쓰기入真实공유 메모리。
       if (p.startsWith('/api/collaboration/')) {
-        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: '无效的协作请求。' }, 400);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: '유효하지 않은 협업 요청.' }, 400);
         if (p === '/api/collaboration/memory') return json(res, await activeCollaboration.updateMemory(body));
         if (p === '/api/collaboration/prepare') return json(res, await activeCollaboration.prepare(body));
         if (p === '/api/collaboration/send') return json(res, await activeCollaboration.send(body.id));
       }
-      // 演示视图不允许向真实数据或真实 Agent 写入；权限检查仍在原入口执行。
-      if (isDemo) return json(res, { error: '演示模式不会执行真实操作，请先退出演示' }, 403);
+      // 演示视图不允许向真实数据或真实 Agent 쓰기入；权限检查仍在원래入口실행。
+      if (isDemo) return json(res, { error: '데모 모드는 실제 조작을 하지 않음, 먼저 데모 종료' }, 403);
       const hm = p.match(/^\/hook\/([^/]+)$/);
       if (hm && AGENT_ID.test(hm[1])) return json(res, { ok: applyHook(store, hm[1], body) });
       if (p === '/api/ingest') return json(res, { accepted: ingest(store, body) });
       if (p === '/api/agents' || p === '/api/agents/remove') {
         try { return json(res, p === '/api/agents' ? addAgent(store, body) : { ok: removeAgent(store, String(body.id || '')) }); } catch (e) { return json(res, { error: e.message }, 400); }
       }
+      // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
+      if (p === '/api/dispatch' || p === '/api/collaboration/send') return json(res, { error: 'disabled' }, 403);
       if (p === '/api/dispatch') {
         const allowed = new Set([...store.sessions.values()].map((s) => s.cwd).filter(Boolean));
         try { return json(res, dispatch(body, allowed)); } catch (e) { return json(res, { error: e.message }, 400); }

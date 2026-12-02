@@ -10,7 +10,7 @@ const SKIP_PREFIX = /^\{"type":"(api-request|api-request-blob|api-request-shape|
 const ATTACHMENT = /^\{"parentUuid":[^,]*,"isSidechain":(true|false),"attachment":/;
 const filter = (line) => !SKIP_PREFIX.test(line) && !ATTACHMENT.test(line);
 
-/** Claude Code：~/.claude/projects/<项目>/<会话>.jsonl 与 <会话>/subagents/*.jsonl */
+/** Claude Code：~/.claude/projects/<프로젝트>/<세션>.jsonl 与 <세션>/subagents/*.jsonl */
 export class ClaudeSource {
   constructor(store, tailer, { days = 31 } = {}) {
     this.store = store;
@@ -81,7 +81,7 @@ export class ClaudeSource {
       case 'system':
         if (rec.subtype === 'compact_boundary' && !sub) store.apply({ ...base, kind: 'compact' });
         if (!sub && (rec.subtype === 'stop_hook_summary' || rec.subtype === 'turn_duration')) store.apply({ ...base, kind: 'turnEnd', reason: 'done' });
-        if (rec.subtype === 'api_error' || rec.level === 'error') store.apply({ ...base, kind: 'error', text: rec.content || rec.error?.message || 'API 错误' });
+        if (rec.subtype === 'api_error' || rec.level === 'error') store.apply({ ...base, kind: 'error', text: rec.content || rec.error?.message || 'API 오류' });
         return;
       case 'user':
         return this.handleUser(ctx, rec, base);
@@ -118,7 +118,7 @@ export class ClaudeSource {
     if (t.startsWith('[Request interrupted')) return this.store.apply({ ...base, kind: 'turnEnd', reason: 'interrupted' });
     if (/^<(command-name|local-command|command-message|bash-input|bash-stdout)/.test(t)) return;
     let label = t;
-    if (t.startsWith('<task-notification')) label = '后台任务回报';
+    if (t.startsWith('<task-notification')) label = '백그라운드 작업 보고';
     else if (t.startsWith('<')) label = t.replace(/<[^>]+>/g, ' ');
     this.store.apply({ ...base, kind: 'turnStart', prompt: label });
   }
@@ -140,7 +140,7 @@ export class ClaudeSource {
       const s = store.session(base.sid, 'claude');
       if (![...s.pending.values()].some((p) => !p.sub)) store.apply({ ...base, kind: 'turnEnd', reason: 'done' });
     }
-    if (rec.isApiErrorMessage || rec.error) store.apply({ ...base, kind: 'error', text: flatten(msg.content) || 'API 错误' });
+    if (rec.isApiErrorMessage || rec.error) store.apply({ ...base, kind: 'error', text: flatten(msg.content) || 'API 오류' });
   }
 }
 

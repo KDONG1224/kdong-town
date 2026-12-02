@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Agent 小镇</title>
+  <title>KDONG Town</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='10' width='24' height='18' rx='4' fill='%23e07a5f'/%3E%3Crect x='10' y='4' width='12' height='8' rx='3' fill='%237b7cff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
   <script type="importmap">
@@ -14,20 +14,20 @@
   <div id="scene"></div>
 
   <div id="hud">
-    <header class="brand card" id="brand-panel" data-panel="品牌状态栏">
+    <header class="brand card" id="brand-panel" data-panel="브랜드 상태 바">
       <div class="brand-content panel-content" id="brand-content">
       <div class="logo"><span></span><span></span></div>
       <div>
-        <b>Agent 小镇</b>
-        <small>每个 agent 一个街区的实时流水线</small>
+        <b>KDONG Town</b>
+        <small>agent마다 구역 하나씩, 실시간 파이프라인</small>
       </div>
-      <span class="live" id="live"><i></i><em>实时</em></span>
+      <span class="live" id="live"><i></i><em>실시간</em></span>
       </div>
     </header>
 
-    <section class="stats card" id="stats-panel" data-panel="统计栏"><div class="stats-content panel-content" id="stats"></div></section>
+    <section class="stats card" id="stats-panel" data-panel="통계 바"><div class="stats-content panel-content" id="stats"></div></section>
 
-    <div class="clock card" id="clock" data-panel="时间天气栏">
+    <div class="clock card" id="clock" data-panel="시간·날씨 바">
       <div class="panel-content" id="clock-content">
       <b id="clock-time">--:--</b>
       <span id="clock-date"></span>
@@ -35,109 +35,107 @@
       </div>
     </div>
 
-    <aside class="left card" id="left" data-panel="会话栏">
+    <aside class="left card" id="left" data-panel="세션 바">
       <div class="left-content panel-content" id="left-content">
       <div class="left-head">
-        <b>会话</b>
-        <button class="btn demo-entry" data-demo-action="start">体验演示</button>
+        <b>세션</b>
+        <button class="btn demo-entry" data-demo-action="start">데모 체험</button>
         <span class="filter" id="filter" hidden></span>
-        <label class="switch"><input type="checkbox" id="show-sleep"><span>显示休眠</span></label>
+        <label class="switch"><input type="checkbox" id="show-sleep"><span>잠듦 표시</span></label>
       </div>
-      <section class="demo-banner" id="demo-banner" hidden aria-label="演示模式">
-        <div class="row"><b>演示模式 · 仅模拟数据</b><button class="btn" data-demo-action="restart">重新演示</button><button class="btn" data-demo-action="exit">退出</button></div>
-        <p id="demo-stage" aria-live="polite"></p><small>约 24 秒自动演示，不会执行真实命令。</small>
+      <section class="demo-banner" id="demo-banner" hidden aria-label="데모 모드">
+        <div class="row"><b>데모 모드 · 모의 데이터만</b><button class="btn" data-demo-action="restart">데모 다시 시작</button><button class="btn" data-demo-action="exit">나가기</button></div>
+        <p id="demo-stage" aria-live="polite"></p><small>약 24초 자동 데모, 실제 명령은 실행하지 않음.</small>
       </section>
       <div class="sessions" id="sessions"></div>
-      <div class="sec-title">定时任务 <a href="#" data-tab="schedule">全部</a></div>
+      <div class="sec-title">예약 작업 <a href="#" data-tab="schedule">전체</a></div>
       <div class="sched-mini" id="sched-mini"></div>
       <div class="agent-cards" id="agent-cards"></div>
       </div>
     </aside>
 
-    <aside class="drawer card" id="drawer" data-panel="详情栏" hidden>
+    <aside class="drawer card" id="drawer" data-panel="상세 바" hidden>
       <div class="drawer-content panel-content" id="drawer-content">
       <nav class="tabs" id="tabs">
-        <button data-tab="detail">详情</button>
-        <button data-tab="report">报表</button>
-        <button data-tab="schedule">定时</button>
-        <button data-tab="dispatch">派单</button>
-        <button data-tab="events">事件</button>
-        <button data-tab="agents">agent</button>
-        <button class="close" id="drawer-close" title="关闭">×</button>
+        <button data-tab="detail">상세</button>
+        <button data-tab="report">통계</button>
+        <button data-tab="schedule">예약</button>
+        <button data-tab="events">이벤트</button>
+        <button class="close" id="drawer-close" title="닫기">×</button>
       </nav>
       <div class="drawer-body" id="drawer-body"></div>
       </div>
     </aside>
 
-    <div class="toolbar card" id="toolbar-panel" data-panel="工具栏"><nav class="toolbar-items panel-content" id="toolbar"></nav></div>
+    <div class="toolbar card" id="toolbar-panel" data-panel="도구 바"><nav class="toolbar-items panel-content" id="toolbar"></nav></div>
 
-    <div class="minimap card" id="minimap-panel" data-panel="小地图"><canvas class="panel-content" id="minimap" title="小地图：点击跳转 · Shift+拖动街区可挪位置"></canvas></div>
+    <div class="minimap card" id="minimap-panel" data-panel="미니맵"><canvas class="panel-content" id="minimap" title="미니맵: 클릭해 이동 · Shift+구역 드래그로 위치 이동"></canvas></div>
 
-    <div class="replay card" id="replay" data-panel="回放栏" hidden>
+    <div class="replay card" id="replay" data-panel="다시 보기 바" hidden>
       <div class="replay-content panel-content" id="replay-content">
-      <b>回放最近 1 小时</b>
+      <b>최근 1시간 다시 보기</b>
       <span id="replay-clock"></span>
       <div class="bar"><i id="replay-progress"></i></div>
       <button data-speed="10">10×</button>
       <button data-speed="30">30×</button>
       <button data-speed="60">60×</button>
-      <button id="replay-stop">退出</button>
+      <button id="replay-stop">나가기</button>
       </div>
     </div>
 
-    <section class="audio-panel card" id="audio-panel" data-panel="声音设置" aria-label="声音设置" hidden>
+    <section class="audio-panel card" id="audio-panel" data-panel="사운드 설정" aria-label="사운드 설정" hidden>
       <div class="panel-content" id="audio-content">
-        <header><b>声音设置</b><button class="btn" id="audio-close" aria-label="关闭声音设置">×</button></header>
-        <label class="audio-switch"><span>背景音乐</span><input type="checkbox" id="music-enabled"></label>
-        <label class="audio-volume" for="music-volume">音乐音量 <output id="music-volume-value">18%</output><input type="range" id="music-volume" min="0" max="100" step="1" value="18"></label>
-        <label class="audio-switch"><span>任务与提醒音效</span><input type="checkbox" id="sound-enabled"></label>
-        <label class="audio-volume" for="sound-volume">提示音量 <output id="sound-volume-value">50%</output><input type="range" id="sound-volume" min="0" max="100" step="1" value="50"></label>
-        <button class="btn" id="sound-preview">试听完成提示音</button>
+        <header><b>사운드 설정</b><button class="btn" id="audio-close" aria-label="사운드 설정 닫기">×</button></header>
+        <label class="audio-switch"><span>배경음악</span><input type="checkbox" id="music-enabled"></label>
+        <label class="audio-volume" for="music-volume">음악 음량 <output id="music-volume-value">18%</output><input type="range" id="music-volume" min="0" max="100" step="1" value="18"></label>
+        <label class="audio-switch"><span>작업·알림 효과음</span><input type="checkbox" id="sound-enabled"></label>
+        <label class="audio-volume" for="sound-volume">알림음 음량 <output id="sound-volume-value">50%</output><input type="range" id="sound-volume" min="0" max="100" step="1" value="50"></label>
+        <button class="btn" id="sound-preview">완료 알림음 미리듣기</button>
         <p class="hint" id="audio-status" aria-live="polite"></p>
-        <small>音乐为本地合成轻音乐，切到后台自动暂停；完成提示音独立工作。</small>
+        <small>음악은 로컬 합성 경음악이며 백그라운드로 가면 자동 일시정지; 완료 알림음은 별개로 동작.</small>
       </div>
     </section>
 
     <div class="toasts" id="toasts"></div>
   </div>
 
-  <div class="tank-hint" id="tank-hint">鱼缸模式 · 按 Esc 或双击退出</div>
-  <section class="center-inspector card" id="inspector" data-panel="中央面板" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
+  <div class="tank-hint" id="tank-hint">어항 모드 · Esc 또는 더블클릭으로 종료</div>
+  <section class="center-inspector card" id="inspector" data-panel="중앙 패널" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
     <div class="inspector-content panel-content" id="inspector-content">
-    <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="关闭中央面板">×</button></header>
+    <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="중앙 패널 닫기">×</button></header>
     <p class="inspector-description" id="inspector-description"></p>
-    <div class="inspector-picker"><label for="inspector-session">会话</label><select id="inspector-session"></select><button class="btn" id="inspector-collaborate" disabled>发起协作</button><span id="inspector-count"></span></div>
+    <div class="inspector-picker"><label for="inspector-session">세션</label><select id="inspector-session"></select><button class="btn" id="inspector-collaborate" disabled>협업 시작</button><span id="inspector-count"></span></div>
     <div class="inspector-body" id="inspector-body"></div>
     </div>
   </section>
-  <section class="center-inspector collaboration card" id="collaboration" data-panel="协作台" role="dialog" aria-modal="false" aria-labelledby="collab-title" hidden>
+  <section class="center-inspector collaboration card" id="collaboration" data-panel="협업실" role="dialog" aria-modal="false" aria-labelledby="collab-title" hidden>
     <div class="inspector-content panel-content" id="collab-content">
-      <header class="inspector-header"><h2 id="collab-title" tabindex="-1">协作台</h2><button class="btn" id="collab-close" aria-label="关闭协作台">×</button></header>
-      <div class="inspector-picker"><label for="collab-source">来源会话</label><select id="collab-source"></select></div>
+      <header class="inspector-header"><h2 id="collab-title" tabindex="-1">협업실</h2><button class="btn" id="collab-close" aria-label="협업실 닫기">×</button></header>
+      <div class="inspector-picker"><label for="collab-source">출처 세션</label><select id="collab-source"></select></div>
       <div class="inspector-body">
         <div id="collab-status" class="collab-status" role="status"></div>
         <div id="collab-workspace" hidden>
           <p class="collab-scope" id="collab-scope"></p>
           <details class="collab-block" id="collab-memory-block">
-            <summary>共享记忆 <span id="collab-revision"></span></summary>
-            <label class="collab-field" for="collab-memory">项目约定、已确认的结论和下一步</label>
-            <textarea id="collab-memory" rows="4" maxlength="8000" placeholder="例如：登录接口保持兼容，空密码由前端拦截。"></textarea>
-            <div class="collab-actions"><button class="btn" id="collab-save">保存记忆</button><button class="btn" id="collab-reload" hidden>载入已保存版本</button></div>
+            <summary>공유 메모리 <span id="collab-revision"></span></summary>
+            <label class="collab-field" for="collab-memory">프로젝트 규칙, 확정된 결론, 다음 단계</label>
+            <textarea id="collab-memory" rows="4" maxlength="8000" placeholder="예: 로그인 API는 호환 유지, 빈 비밀번호는 프런트엔드에서 차단."></textarea>
+            <div class="collab-actions"><button class="btn" id="collab-save">메모리 저장</button><button class="btn" id="collab-reload" hidden>저장된 버전 불러오기</button></div>
           </details>
           <form class="collab-block" id="collab-form">
-            <div class="collab-actions"><label for="collab-target">交给</label><select id="collab-target"><option value="codex">Codex</option><option value="claude">Claude Code</option></select><small id="collab-capability"></small></div>
-            <label class="collab-field" for="collab-instruction">本次任务</label>
-            <textarea id="collab-instruction" rows="2" maxlength="4000" required placeholder="例如：检查这项方案遗漏了哪些边界情况。"></textarea>
-            <label class="collab-field collab-check"><input type="checkbox" id="collab-recent"> 附上来源会话的最近 6 条公开消息</label>
-            <div class="collab-actions" id="collab-parent" hidden><span id="collab-parent-text"></span><button class="btn" type="button" id="collab-unlink">移除</button></div>
-            <button class="btn collab-primary" id="collab-prepare" type="submit">预览交接</button>
+            <div class="collab-actions"><label for="collab-target">넘기기</label><select id="collab-target"><option value="codex">Codex</option><option value="claude">Claude Code</option></select><small id="collab-capability"></small></div>
+            <label class="collab-field" for="collab-instruction">이번 작업</label>
+            <textarea id="collab-instruction" rows="2" maxlength="4000" required placeholder="예: 이 방안에서 빠진 경계 사례 점검."></textarea>
+            <label class="collab-field collab-check"><input type="checkbox" id="collab-recent"> 출처 세션의 최근 공개 메시지 6개 첨부</label>
+            <div class="collab-actions" id="collab-parent" hidden><span id="collab-parent-text"></span><button class="btn" type="button" id="collab-unlink">제거</button></div>
+            <button class="btn collab-primary" id="collab-prepare" type="submit">인수인계 미리보기</button>
           </form>
-          <section class="collab-block" id="collab-preview" aria-label="发送前预览" hidden>
+          <section class="collab-block" id="collab-preview" aria-label="전송 전 미리보기" hidden>
             <b id="collab-preview-title" tabindex="-1"></b>
             <pre class="collab-text" id="collab-prompt"></pre>
-            <button class="btn collab-primary" id="collab-send">确认发送</button>
+            <button class="btn collab-primary" id="collab-send">전송 확인</button>
           </section>
-          <h3 class="collab-history-title">交接记录</h3>
+          <h3 class="collab-history-title">인수인계 기록</h3>
           <div id="collab-history"></div>
         </div>
       </div>

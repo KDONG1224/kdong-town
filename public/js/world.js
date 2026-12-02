@@ -1,6 +1,6 @@
-// 3D 小镇：模型由 Blender 建好并把光照、阴影烘焙进贴图（tools/bake_town.py → public/assets/*.glb）。
-// 网页里一律用不受光照的材质显示烘焙贴图：不再实时算光影，GPU 只做最基本的贴图绘制。
-// World 管全局的天气、昼夜调色与街区调度；每个 agent 一个 District（车间、传送带、中转站、广场、池塘、树林）
+// 3D 小镇：모델由 Blender 建好并把光照、흐림影烘焙进贴图（tools/bake_town.py → public/assets/*.glb）。
+// 网页里월律用不受光照的材质显示烘焙贴图：不再실시간算光影，GPU 只做最基本的贴图绘制。
+// World 管全局的날씨、낮/밤调色与街区调度；매개 agent 월개 District（车间、传送带、중계소、广场、池塘、树林）
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -9,10 +9,10 @@ import { rng, clamp, hash } from './util.js';
 
 const col = (c) => new THREE.Color(c);
 const mix = (a, b, t) => a + (b - a) * t;
-const LOD_DIST = 170; // 相机离街区超过这个距离只留街区名牌，树和小部件不画
-const GROUND = 3000; // 无限大地：一张跟着镜头走的大平面，边缘藏在雾里
+const LOD_DIST = 170; // 相机离街区超过这개距离只留街区이름표，树和小部건不画
+const GROUND = 3000; // 无限大地：월张跟着镜头走的大平面，边缘藏在안개里
 const MACRO = 160; // 大尺度明暗变化的周期（米），盖住草地贴图的重复感；大地按它的整数倍挪动，图案不会跟着动
-const CHUNK = 24; // 森林按块生成，同一块每次长出同样的树
+const CHUNK = 24; // 森林按块生成，同월块매회长出同样的树
 
 const WEATHER = {
   clear: { cloud: 1, rain: 0, snow: 0, fog: 0, storm: 0 },
@@ -36,10 +36,10 @@ function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)')
 
 // ---------- 素材 ----------
 export let T = null; // town.json：布局、车间、树的摆放清单
-export const MODELS = {}; // 名字 → 网格（只读，用的时候 clone）
-const baked = new Set(); // 所有烘焙材质：昼夜、天气调色时一起乘上同一层颜色
+export const MODELS = {}; // 名字 → 网格（只읽기，用的时候 clone）
+const baked = new Set(); // 所有烘焙材质：낮/밤、날씨调色时월起乘上同월层색상
 
-/** 烘焙材质：不受光照，颜色 = 贴图 × 自身底色（tint，用于屋顶漆色、胶带品类色）× 昼夜调色 */
+/** 烘焙材质：不受光照，색상 = 贴图 × 自身底色（tint，用于屋顶漆色、胶带品类色）× 낮/밤调色 */
 export function bakedMat(map, tint = '#ffffff') {
   const m = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   m.userData.tint = col(tint);
@@ -48,7 +48,7 @@ export function bakedMat(map, tint = '#ffffff') {
   return m;
 }
 
-/** 贴图传到显卡后，把网页内存里那份解码好的图释放掉（烘焙贴图不会再改） */
+/** 贴图传到显卡후，把网页内存里那份解码好的图释放掉（烘焙贴图不会再수정） */
 export function releaseTextures(renderer) {
   for (const m of baked) {
     const t = m.map;
@@ -59,9 +59,9 @@ export function releaseTextures(renderer) {
   }
 }
 
-export const TEX = {}; // 草地、街区阴影图、大尺度明暗
+export const TEX = {}; // 草地、街区흐림影图、大尺度明暗
 
-/** 能无缝重复的大尺度明暗图：几层随机光斑，在四边绕回去画，接缝看不出来 */
+/** 能无缝重复的大尺度明暗图：几层随机光斑，在목边绕回去画，接缝看不出来 */
 function macroTex() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 256;
@@ -81,13 +81,13 @@ function macroTex() {
   return t;
 }
 
-/** 贴图按世界坐标对齐：平面中心在 (x, z)、尺寸 w×d，图案每 tile 米重复一次，不同平面的同一位置图案一致 */
+/** 贴图按世界坐标对齐：平面中心在 (x, z)、尺寸 w×d，图案매 tile 米重复월회，不同平面的同월位置图案월致 */
 function align(t, x, z, w, d, tile) {
   t.repeat.set(w / tile, d / tile);
   t.offset.set((x - w / 2) / tile, -(z + d / 2) / tile);
 }
 
-/** 草地材质：无缝草地 × 大尺度明暗（× 可选的阴影图），按世界坐标铺 */
+/** 草地材质：无缝草地 × 大尺度明暗（× 可选的흐림影图），按世界坐标铺 */
 function groundMat(x, z, w, d, shadow) {
   const map = TEX.grass.clone(), ao = TEX.macro.clone();
   align(map, x, z, w, d, T.grassTile);
@@ -105,7 +105,7 @@ export async function loadTown() {
   grass.colorSpace = shadow.colorSpace = THREE.SRGBColorSpace;
   grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
   grass.anisotropy = 8;
-  shadow.channel = 1; // 阴影图用第二套 UV（铺满整块街区），草地和明暗用第一套（按世界坐标重复）
+  shadow.channel = 1; // 흐림影图用第화套 UV（铺满整块街区），草地和明暗用第월套（按世界坐标重复）
   Object.assign(TEX, { grass, shadow, macro: macroTex() });
   const loader = new GLTFLoader();
   await Promise.all(['district', 'trees', 'factories', 'props'].map(async (f) => {
@@ -142,7 +142,7 @@ function noise2(x, z) {
   return (h(0, 0) * (1 - sx) + h(1, 0) * sx) * (1 - sz) + (h(0, 1) * (1 - sx) + h(1, 1) * sx) * sz;
 }
 
-/** 按 town.json 的清单把树摆出来：每个原型一批实例，一次绘制 */
+/** 按 town.json 的清单把树摆出来：매개원래型월批实例，월회绘制 */
 function forest(list) {
   const by = new Map();
   for (const t of list) (by.get(t[0]) || by.set(t[0], []).get(t[0])).push(t);
@@ -172,7 +172,7 @@ export class World {
     this.camDist = 75;
     this.frustum = new THREE.Frustum();
     this.box = new THREE.Box3();
-    this.shade = col('#000000'); // 第一次 applyEnv 一定会刷新
+    this.shade = col('#000000'); // 第월회 applyEnv 월定会刷新
     // 共用材质：玻璃罩、亮灯的窗、夜里路灯的光晕
     this.glass = new THREE.MeshBasicMaterial({ color: '#eef6fb', transparent: true, opacity: 0.12, depthWrite: false });
     this.winOn = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false });
@@ -184,7 +184,7 @@ export class World {
     this.applyEnv(0);
   }
 
-  /** 新开一个街区；pos 是街区中心在画布上的 [x, z] */
+  /** 新켜기월개街区；pos 是街区中心在画布上的 [x, z] */
   addDistrict(agent, meta, pos) {
     const d = new District(this, agent, meta, pos);
     this.districts[agent] = d;
@@ -197,7 +197,7 @@ export class World {
     const d = this.districts[agent];
     if (!d) return;
     d.group.removeFromParent();
-    d.group.traverse((o) => o.element?.remove()); // 名牌是 DOM，跟着拿掉
+    d.group.traverse((o) => o.element?.remove()); // 이름표是 DOM，跟着拿掉
     const inD = (o) => { for (; o; o = o.parent) if (o === d.group) return true; return false; };
     this.pickables = this.pickables.filter((o) => !inD(o));
     delete this.districts[agent];
@@ -212,7 +212,7 @@ export class World {
     this.ground.renderOrder = -1;
     this.ground.position.y = -0.02;
     this.scene.add(this.ground);
-    // 森林：每个树原型一批实例，镜头走到哪长到哪；树下压一圈柔和的影子
+    // 森林：매개树원래型월批实例，镜头走到哪长到哪；树下压월圈柔和的影子
     this.trees = Object.keys(MODELS).filter((k) => /^tree\d$/.test(k)).sort().map((k) => {
       const im = new THREE.InstancedMesh(MODELS[k].geometry, MODELS[k].material, 3000);
       im.count = 0;
@@ -227,7 +227,7 @@ export class World {
     this.forestKey = '';
   }
 
-  /** 镜头附近的森林：按块生成，块坐标定了树就定了；避开街区；离镜头越远看得越广 */
+  /** 镜头附近的森林：按块生成，块坐标定了树就定了；避켜기街区；离镜头越远看得越广 */
   updateForest(target) {
     const radius = Math.round(clamp(this.camDist * 1.5, 90, 220) / 30) * 30;
     const cx0 = Math.floor((target.x - radius) / CHUNK), cx1 = Math.floor((target.x + radius) / CHUNK);
@@ -246,7 +246,7 @@ export class World {
     for (const im of this.trees) im.count = 0;
     let nb = 0;
     const cx = (cx0 + cx1) / 2 * CHUNK, cz = (cz0 + cz1) / 2 * CHUNK;
-    // 从视野中心往外一块块种，树数到上限时少掉的是最远的一圈，而不是某一侧
+    // 从视野中心往外월块块种，树数到上限时少掉的是最远的월圈，而不是某월侧
     const chunks = [];
     for (let i = cx0; i <= cx1; i++) for (let j = cz0; j <= cz1; j++) chunks.push([i, j, Math.hypot((i + 0.5) * CHUNK - cx, (j + 0.5) * CHUNK - cz)]);
     chunks.sort((a, b) => a[2] - b[2]);
@@ -256,7 +256,7 @@ export class World {
         const x = i * CHUNK + gxx + (r() - 0.5) * 2, z = j * CHUNK + gzz + (r() - 0.5) * 2;
         const pick = r(), size = r(), ry = (r() - 0.5) * 0.8, tall = r(), keep = r();
         if (Math.hypot(x - cx, z - cz) > radius) continue;
-        // 林子有疏有密：大部分地方是稀疏的树，起伏最低的地方才是林间空地
+        // 林子有疏有密：大部분地方是稀疏的树，起伏最低的地方才是林间空地
         const dens = clamp(0.3 + (noise2(x / 45, z / 45) - 0.3) * 1.8) * 0.85;
         if (keep > dens) continue;
         if (ds.some((o) => Math.abs(x - o.x) < W && Math.abs(z - o.z) < D)) continue;
@@ -265,7 +265,7 @@ export class World {
         if (!im || im.count >= 3000 || nb >= 8000) continue;
         const k = 0.8 + size * 0.55;
         im.setMatrixAt(im.count++, m.compose(p.set(x, 0, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(k, k * (0.9 + tall * 0.25), k)));
-        // 影子顺着阳光方向（往右后方）拉长，和街区里烘焙的树影一致
+        // 影子顺着阳光方向（往右후方）拉长，和街区里烘焙的树影월致
         this.blobs.setMatrixAt(nb++, m.compose(p.set(x + 0.9 * k, 0.03, z - 0.45 * k), q.setFromEuler(e.set(0, 0.42, 0)), sc.set(k * (idx === 6 ? 1.8 : 3.4), 1, k * (idx === 6 ? 1.4 : 2.2))));
       }
     }
@@ -273,7 +273,7 @@ export class World {
     this.blobs.count = nb;
   }
 
-  // ---------- 天气粒子 ----------
+  // ---------- 날씨粒子 ----------
   buildWeather() {
     const RN = 2500;
     const rp = new Float32Array(RN * 6);
@@ -320,7 +320,7 @@ export class World {
   }
 
   // ---------- 环境 ----------
-  /** night: 0 白天 … 1 夜里；day: 白天进度 0 日出 … 1 日落；kind: 天气 */
+  /** night: 0 白일 … 1 夜里；day: 白일进度 0 일出 … 1 일落；kind: 날씨 */
   setEnv({ night, day, kind }) {
     if (night != null) this.target.night = night;
     if (day != null) this.target.day = day;
@@ -336,7 +336,7 @@ export class World {
     }
     const n = clamp(e.night), gray = (1 - e.cloud) * (1 - n);
 
-    // 烘焙的是晴天白天的光照；阴天、夜晚在上面整体乘一层颜色
+    // 烘焙的是맑음일白일的光照；흐림일、夜晚在上面整体乘월层색상
     const shade = col('#ffffff').lerp(col('#c2c8d0'), gray * 0.7).multiply(col('#ffffff').lerp(col('#3a4787'), n * 0.85));
     if (this.flash > 0) shade.lerp(col('#ffffff'), this.flash * 0.6);
     if (!shade.equals(this.shade)) {
@@ -347,7 +347,7 @@ export class World {
     if (this.flash > 0) bg.lerp(col('#e9ecff'), this.flash * 0.6);
     this.scene.background.copy(bg);
     this.scene.fog.color.copy(bg);
-    const far = Math.max(0, this.camDist - 75); // 拉远看全图时雾跟着退开
+    const far = Math.max(0, this.camDist - 75); // 拉远看全图时안개跟着退켜기
     this.scene.fog.near = mix(90, 25, e.fog) + far;
     this.scene.fog.far = mix(220, 105, e.fog) + far * 1.6;
 
@@ -362,7 +362,7 @@ export class World {
     this.flies.material.opacity = n * (1 - e.rain * 0.8) * (1 - e.snow * 0.8);
   }
 
-  /** 每帧：天气与昼夜、视锥裁剪与远近切换，再推进看得见的街区；target 是镜头注视点 */
+  /** 매帧：날씨与낮/밤、视锥裁剪与远近切换，再推进看得见的街区；target 是镜头注视点 */
   update(dt, t, camera, target) {
     this.camDist = camera.position.distanceTo(target);
     // 雷电
@@ -431,8 +431,8 @@ export class District {
     this.accent = meta.color;
     this.group = new THREE.Group();
     this.group.position.set(x, 0, z);
-    this.full = new THREE.Group(); // 近看才画：树、信标、烟、名牌、包裹和角色
-    this.lod = new THREE.Group(); // 远看：只留街区名牌
+    this.full = new THREE.Group(); // 近看才画：树、信标、烟、이름표、소포和角色
+    this.lod = new THREE.Group(); // 远看：只留街区이름표
     this.group.add(this.full, this.lod);
     this.bench = []; this.pallet = []; this.shipped = 0;
     this.activeSlots = new Set();
@@ -440,12 +440,12 @@ export class District {
     this.slotUsed = new Array(T.slotZ.length).fill(0);
     const L = T.layout, W = T.island.hw * 2, D = T.island.hd * 2;
 
-    // 地面：和无限大地同一种草，再叠上这块街区烘焙的阴影图，边缘看不出接缝
+    // 地面：和无限大地同월种草，再叠上这块街区烘焙的흐림影图，边缘看不出接缝
     const geo = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2);
     geo.setAttribute('uv1', geo.attributes.uv.clone());
     this.groundMesh = new THREE.Mesh(geo, groundMat(x, z, W, D, TEX.shadow));
     this.group.add(this.groundMesh);
-    // 传送带、中转站、广场等静态部分：一个网格一张烘焙贴图
+    // 传送带、중계소、广场等静态部분：월개网格월张烘焙贴图
     this.group.add(MODELS.district.clone());
     const dome = MODELS.dome_glass.clone();
     dome.material = world.glass;
@@ -465,7 +465,7 @@ export class District {
       this.full.add(s, pool);
     }
 
-    // 车间：三种造型轮换，屋顶按车间号上漆，窗户亮灯表示在干活
+    // 车间：수种造型턴换，屋顶按车间号上漆，窗户亮灯表示在干活
     this.factories = T.slotZ.map((sz, i) => {
       const v = i % 3, info = T.factories[v];
       const g = new THREE.Group();
@@ -491,7 +491,7 @@ export class District {
       g.add(beacon, hitbox(new THREE.BoxGeometry(5, 4.5, 4.6).translate(0.6, 2.25, 0), { kind: 'factory', agent, slot: i }));
       g.userData.pick = { kind: 'factory', agent, slot: i };
       world.pickables.push(g);
-      const { el, obj } = label('pill factory-pill empty', '<i></i><b>空闲车间</b><em></em>');
+      const { el, obj } = label('pill factory-pill empty', '<i></i><b>빈 작업장</b><em></em>');
       el.dataset.slot = i;
       el.dataset.agent = agent;
       obj.position.set(0.5, 5.6, 0);
@@ -500,24 +500,24 @@ export class District {
       return { group: g, roof, roofColor, win, beacon, lampMat, puffs, chimneyTop: v3(info.chimney), el, info: null, status: 'idle' };
     });
 
-    // 传送带：只用来算包裹走的路线
+    // 传送带：只用来算소포走的路线
     const curve = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(v3), false, 'centripetal'); return { curve: c, len: c.getLength() }; };
     this.belts1 = L.belts1.map((b, i) => ({ ...curve(b.pts), angle: b.angle, key: `f${i}` }));
     this.belt2 = { ...curve(L.belt2.pts), angle: L.belt2.angle, key: 'out' };
 
-    // 中转站
+    // 중계소
     const hub = new THREE.Group();
     hub.position.set(T.hub.x, 0, T.hub.z);
     hub.add(hitbox(new THREE.CylinderGeometry(T.hub.r + 0.4, T.hub.r + 0.4, 4).translate(0, 2, 0), { kind: 'hub', agent }));
     hub.userData.pick = { kind: 'hub', agent };
     world.pickables.push(hub);
     this.full.add(hub);
-    const h = label('pill hub-pill', '<b>中转站</b><span>在转 0 件</span>');
+    const h = label('pill hub-pill', '<b>중계소</b><span>가동 0건</span>');
     h.obj.position.set(T.hub.x, T.beltY + T.hub.r * 0.75 + 1.6, T.hub.z);
     this.full.add(h.obj);
     this.hubEl = h.el;
 
-    // 广场上的工作台、托盘、次品箱、角色位置（包裹和角色按这些点摆）
+    // 广场上的工作台、위탁盘、회品箱、角色位置（소포和角色按这些点摆）
     this.plaza = { center: v3(L.center), dir: v3(L.dir), perp: v3(L.perp), bench: v3(L.bench), benchTop: L.benchTop, pallet: v3(L.pallet), palletTop: L.palletTop, reject: v3(L.reject), agentPos: v3(L.agentPos) };
     this.plaza.beltEnd = this.belt2.curve.getPointAt(1);
 
@@ -539,7 +539,7 @@ export class District {
     this.world.forestKey = '';
   }
 
-  /** 项目占用的车间；没见过的项目占用最久没用的槽位 */
+  /** 프로젝트占用的车间；没见过的프로젝트占用最久没用的槽位 */
   slotOf(project) {
     let i = this.slots.indexOf(project);
     if (i >= 0) { this.slotUsed[i] = Date.now(); return i; }
@@ -550,13 +550,13 @@ export class District {
     return i;
   }
 
-  /** info: {name, count, status, statusColor, active, title} 或 null（空闲车间） */
+  /** info: {name, count, status, statusColor, active, title} 或 null（빈 작업장） */
   setFactory(slot, info) {
     const f = this.factories[slot];
     if (!f) return;
     f.info = info;
     f.el.classList.toggle('empty', !info);
-    f.el.querySelector('b').textContent = info ? info.name : '空闲车间';
+    f.el.querySelector('b').textContent = info ? info.name : '빈 작업장';
     f.el.querySelector('em').textContent = info?.count ? String(info.count) : '';
     f.el.querySelector('i').style.background = info?.statusColor || '#c2c6cc';
     f.el.title = info?.title || '';
@@ -568,8 +568,8 @@ export class District {
     f.status = info?.status || 'idle';
   }
 
-  setBeltSpeed() {} // 带面是烘焙的，不滚动；运动感由包裹体现
-  setHubCount(n) { this.hubEl.querySelector('span').textContent = `在转 ${n} 件`; }
+  setBeltSpeed() {} // 带面是烘焙的，不滚动；运动感由소포体现
+  setHubCount(n) { this.hubEl.querySelector('span').textContent = `가동 ${n} 건`; }
 
   setLod(color, text) {
     this.lodEl.querySelector('i').style.background = color;

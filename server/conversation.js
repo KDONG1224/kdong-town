@@ -6,7 +6,7 @@ const textOf = (content) => typeof content === 'string' ? content : Array.isArra
   ? content.filter((b) => b && ['text', 'input_text', 'output_text'].includes(b.type) && typeof b.text === 'string').map((b) => b.text).join('\n') : '';
 const timestamp = (value) => { const n = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(n) ? n : null; };
 
-/** 只提取用户正文、助手公开回复/进展；不读取 reasoning / thinking / 系统指令 / 工具输出。 */
+/** 只提取사용자正文、助手公켜기답변/进展；不읽기 reasoning / thinking / 系统指令 / 도구输出。 */
 export function publicMessages(agent, rec) {
   if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return [];
   const ts = timestamp(rec.timestamp);
@@ -48,7 +48,7 @@ export class MessageBuffer {
     if (sourceKey && this.seen.has(sourceKey)) return;
     const text = raw.text.trim();
     const last = this.messages.at(-1);
-    // Codex 的公开消息可能同时出现在 event_msg 和 response_item；只合并跨格式镜像。
+    // Codex 的公켜기消息可能同时出现在 event_msg 和 response_item；只合并跨格式镜像。
     if (last && last.role === raw.role && last.source !== raw.source && last.text === text && last.ts != null && raw.ts != null && Math.abs(last.ts - raw.ts) < 3000) return;
     if (sourceKey) {
       this.seen.add(sourceKey);
@@ -69,16 +69,16 @@ export class MessageBuffer {
     const latestUser = [...this.messages].reverse().find((m) => m.role === 'user');
     return { available: true, version: this.version, messages, hasMore: eligible.length > messages.length, nextBefore: messages[0]?.id || null, droppedMessages: this.dropped,
       latestInstruction: latestUser ? { text: latestUser.text, ts: latestUser.ts, truncated: latestUser.truncated } : null,
-      notice: this.dropped ? `为控制本机内存，仅保留最近 ${this.messages.length} 条可读取消息，较早 ${this.dropped} 条未展示。` : '' };
+      notice: this.dropped ? `로컬 메모리 절약을 위해 최근  ${this.messages.length} 개 읽을 수 있는 메시지, 이전 것은 ${this.dropped} 건 미표시.` : '' };
   }
 }
 
-/** 按需、增量读取已登记会话的日志，不接受浏览器传入的文件路径。 */
+/** 按需、增量읽기已登记세션的일志，不接受탐색器传入的파일路径。 */
 export class ConversationReader {
   constructor({ maxFiles = 6, ...bufferOptions } = {}) { this.entries = new Map(); this.maxFiles = maxFiles; this.bufferOptions = bufferOptions; }
 
   async read(session, options = {}) {
-    if (!session.file || !['codex', 'claude'].includes(session.agent)) return session.messages?.page(options) || { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '当前会话没有可读取的对话正文，工具时间线不会被当作聊天记录。' };
+    if (!session.file || !['codex', 'claude'].includes(session.agent)) return session.messages?.page(options) || { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '현재 세션에 읽을 대화 본문이 없으며 도구 타임라인은 채팅 기록으로 취급하지 않음.' };
     const file = session.file;
     let entry = this.entries.get(file);
     if (!entry) {
@@ -93,10 +93,10 @@ export class ConversationReader {
         if (this.entries.size <= this.maxFiles) break;
         if (key !== file && !old.pending) this.entries.delete(key);
       }
-      return { ...entry.buffer.page(options), source: `${session.agent === 'codex' ? 'Codex' : 'Claude Code'} 本机日志` };
+      return { ...entry.buffer.page(options), source: `${session.agent === 'codex' ? 'Codex' : 'Claude Code'} 로컬 로그` };
     } catch {
       this.entries.delete(file);
-      return { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '暂时无法读取该会话的源日志；文件可能已移动、清理或不可访问。' };
+      return { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '이 세션의 원본 로그를 읽을 수 없음; 파일이 이동, 삭제됐거나 접근 불가일 수 있음.' };
     }
   }
 

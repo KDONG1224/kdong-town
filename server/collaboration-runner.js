@@ -25,9 +25,9 @@ export function agentCapabilities() {
 }
 
 export function runCollaborationAgent({ agent, cwd, prompt, signal }, { spawnProcess = spawn, resolveCommand = findAgentCommand, timeoutMs = 180000 } = {}) {
-  if (signal?.aborted) return Promise.reject(new Error('任务已取消。'));
+  if (signal?.aborted) return Promise.reject(new Error('작업 취소됨.'));
   const command = resolveCommand(agent);
-  if (!command) return Promise.reject(new Error(`本机未找到 ${agent} CLI，请安装并登录后再发送。`));
+  if (!command) return Promise.reject(new Error(`로컬에서 찾지 못함 ${agent} CLI를 설치하고 로그인한 뒤 전송하세요.`));
   const args = agent === 'codex'
     ? ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', '--ephemeral',
       '-c', 'approval_policy="never"', '-c', 'mcp_servers={}', '--disable', 'hooks', '--disable', 'plugins', '-']
@@ -43,19 +43,19 @@ export function runCollaborationAgent({ agent, cwd, prompt, signal }, { spawnPro
       signal?.removeEventListener('abort', cancel);
       if (error) reject(error); else resolve(result);
     };
-    const cancel = () => { child.kill(); finish(new Error('任务已取消。')); };
+    const cancel = () => { child.kill(); finish(new Error('작업 취소됨.')); };
     timer = setTimeout(() => {
       child.kill();
-      finish(new Error(`协作任务超过 ${Math.ceil(timeoutMs / 1000)} 秒，请检查 Agent 登录和网络连接后重试。`));
+      finish(new Error(`협업 작업  ${Math.ceil(timeoutMs / 1000)} 초 초과. Agent 로그인과 네트워크 연결 확인 후 재시도하세요.`));
     }, timeoutMs);
     signal?.addEventListener('abort', cancel, { once: true });
-    child.once('error', (error) => finish(new Error(`无法启动 ${agent}：${error.message}`)));
+    child.once('error', (error) => finish(new Error(`시작 불가 ${agent}：${error.message}`)));
     child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (data) => {
       output += data;
-      if (output.length > 2 * 1024 * 1024) { child.kill(); finish(new Error('CLI 输出超过本次协作的读取上限。')); }
+      if (output.length > 2 * 1024 * 1024) { child.kill(); finish(new Error('CLI 출력이 이번 협업의 읽기 한도 초과.')); }
     });
     child.stderr.on('data', (data) => { errors = (errors + data).slice(-2000); });
     child.once('close', (code) => {
@@ -77,7 +77,7 @@ export function runCollaborationAgent({ agent, cwd, prompt, signal }, { spawnPro
       }
       if (code !== 0 || failed || !answer.trim()) {
         const reason = String(detail || errors).replace(/\u001b\[[0-9;]*m/g, '').slice(-600).trim();
-        return finish(new Error(`${agent} 未返回有效回复（退出码 ${code}）。${reason ? '\n' + reason : ''}`));
+        return finish(new Error(`${agent} 유효한 답변 없음(종료 코드 ${code}）。${reason ? '\n' + reason : ''}`));
       }
       finish(null, { text: answer.slice(0, 16000), truncated: answer.length > 16000 });
     });

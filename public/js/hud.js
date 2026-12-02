@@ -1,4 +1,4 @@
-// 2D 面板：统计条、会话列表、右侧抽屉（详情 / 报表 / 定时 / 派单 / 事件）、工具栏、提示
+// 2D 패널：统计条、세션列表、右侧抽屉（상세 / 통계 / 예약 / 작업 보내기 / 이벤트）、도구 바、提示
 import { getJSON, postJSON } from './api.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
 import { stateInfo, currentAction, toolAction, matchesError, attentionInfo, nextStep } from './task.js';
@@ -30,25 +30,25 @@ const ICONS = {
   agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>',
 };
 const TOOLS = [
-  ['home', '回到全景'], ['collaborate', '协作台'], ['rotL', '左转'], ['rotR', '右转'], ['zoomIn', '放大'], ['zoomOut', '缩小'], '|',
-  ['labels', '名牌'], ['tour', '巡游'], ['tank', '鱼缸'], ['weather', '天气'], ['time', '昼夜'], ['quality', '画质'], '|',
-  ['music', '音乐：关'], ['sound', '提示音：关'], ['audio', '音量'], ['notify', '通知'], ['replay', '回放'], ['report', '报表'], ['dispatch', '派单'], ['agents', 'agent'], ['panel', '面板'],
+  ['home', '전체 보기'], ['rotL', '좌회전'], ['rotR', '우회전'], ['zoomIn', '확대'], ['zoomOut', '축소'], '|',
+  ['labels', '이름표'], ['tour', '둘러보기'], ['tank', '어항'], ['weather', '날씨'], ['time', '낮/밤'], ['quality', '화질'], '|',
+  ['music', '음악: 끔'], ['sound', '알림음: 끔'], ['audio', '음량'], ['notify', '알림'], ['replay', '다시 보기'], ['report', '통계'], ['panel', '패널'],
 ];
 
 const agentTag = (a) => `<span class="ag" style="--c:${AGENT[a]?.color || '#888'}">${esc(AGENT[a]?.name || a)}</span>`;
 const chip = (st) => `<span class="chip" style="--c:${STATUS[st]?.color || '#999'}">${STATUS[st]?.text || st}</span>`;
-const sessionChip = (s) => s.status === 'done' ? `<span class="chip" style="--c:${STATUS.done.color}">${s.lastTurnEndReason === 'interrupted' ? '本轮中断' : s.lastTurnEndReason && s.lastTurnEndReason !== 'done' ? '异常结束' : '本轮结束'}</span>` : chip(s.status);
+const sessionChip = (s) => s.status === 'done' ? `<span class="chip" style="--c:${STATUS.done.color}">${s.lastTurnEndReason === 'interrupted' ? '이번 턴 중단' : s.lastTurnEndReason && s.lastTurnEndReason !== 'done' ? '비정상 종료' : '이번 턴 종료'}</span>` : chip(s.status);
 const sum = (a, b) => { for (const k of ['prompts', 'turns', 'tools', 'errors', 'tokens', 'output', 'cacheRead', 'minutes']) a[k] = (a[k] || 0) + (b?.[k] || 0); return a; };
 
 function eventText(ev) {
   switch (ev.kind) {
-    case 'turnStart': return `提问：${ev.prompt || ''}`;
-    case 'toolStart': return `${ev.sub ? '子代理 · ' : ''}${ev.label || ev.tool}`;
-    case 'toolEnd': return ev.isError ? `出错：${ev.errorText || ev.label || ev.tool}` : `${ev.label || ev.tool} 完成 · ${fmtDur(ev.dur)}`;
-    case 'turnEnd': return `${ev.reason === 'interrupted' ? '本轮被中断' : ev.reason && ev.reason !== 'done' ? '本轮异常结束' : '本轮已结束'} · ${fmtDur(ev.dur)}`;
-    case 'wait': return `等你处理：${ev.reason || ''}`;
-    case 'compact': return '压缩上下文';
-    case 'sessionEnd': return '会话结束';
+    case 'turnStart': return `질문: ${ev.prompt || ''}`;
+    case 'toolStart': return `${ev.sub ? '서브에이전트 · ' : ''}${ev.label || ev.tool}`;
+    case 'toolEnd': return ev.isError ? `오류: ${ev.errorText || ev.label || ev.tool}` : `${ev.label || ev.tool} 완료 · ${fmtDur(ev.dur)}`;
+    case 'turnEnd': return `${ev.reason === 'interrupted' ? '이번 턴 중단됨' : ev.reason && ev.reason !== 'done' ? '이번 턴 비정상 종료' : '이번 턴 종료됨'} · ${fmtDur(ev.dur)}`;
+    case 'wait': return `처리 대기: ${ev.reason || ''}`;
+    case 'compact': return '컨텍스트 압축';
+    case 'sessionEnd': return '세션 종료';
     default: return ev.kind;
   }
 }
@@ -122,7 +122,7 @@ export class Hud {
     $('drawer-body').addEventListener('submit', (e) => { e.preventDefault(); e.target.id === 'agent-form' ? this.addAgent(e.target) : this.submitDispatch(e.target); });
   }
 
-  // ---------- 工具栏 ----------
+  // ---------- 도구 바 ----------
   buildToolbar() {
     $('toolbar').innerHTML = TOOLS.map((t) => (t === '|' ? '<i class="tb-sep"></i>'
       : `<button class="tb" data-act="${t[0]}" title="${t[1]}"><svg viewBox="0 0 24 24">${ICONS[t[0]]}</svg><span>${t[1]}</span></button>`)).join('');
@@ -145,7 +145,7 @@ export class Hud {
 
   setLive(ok) {
     $('live').classList.toggle('off', !ok);
-    $('live').querySelector('em').textContent = ok ? '实时' : '重连中';
+    $('live').querySelector('em').textContent = ok ? '실시간' : '재연결 중';
   }
 
   put(id, html) {
@@ -185,12 +185,12 @@ export class Hud {
     for (const s of snap.sessions) c[s.status] = (c[s.status] || 0) + 1;
     const t = snap.today?.total || {};
     this.put('stats', [
-      ['run', c.working || 0, '运行中'],
-      ['hot', snap.sessions.filter((s) => s.status === 'waiting' && !s.guess).length, '待你确认'],
-      ['warn', c.stalled || 0, '建议检查'],
-      ['', t.turns || 0, this.demo ? '演示结束轮次' : '今日完成轮次', 'report'],
-      ['', fmtNum(t.tokens), this.demo ? '模拟 tokens' : '今日 tokens', 'report'],
-      ['', `${Math.round(t.minutes || 0)}`, this.demo ? '模拟工作分钟' : '今日工作分钟', 'report'],
+      ['run', c.working || 0, '실행 중'],
+      ['hot', snap.sessions.filter((s) => s.status === 'waiting' && !s.guess).length, '확인 대기'],
+      ['warn', c.stalled || 0, '점검 권장'],
+      ['', t.turns || 0, this.demo ? '데모 종료 턴' : '오늘 완료 턴', 'report'],
+      ['', fmtNum(t.tokens), this.demo ? '모의 tokens' : '오늘 tokens', 'report'],
+      ['', `${Math.round(t.minutes || 0)}`, this.demo ? '모의 작업 분' : '오늘 작업 분', 'report'],
     ].map(([cls, n, label, click]) => `<div class="stat ${cls && n ? cls : ''}"${click ? ` data-click="${click}"` : ''}><b>${n}</b><span>${label}</span></div>`).join(''));
     this.renderSessions();
     this.renderAgents();
@@ -202,7 +202,7 @@ export class Hud {
     const el = $('filter');
     if (f) {
       el.hidden = false;
-      el.innerHTML = `<span>${esc(f.project || AGENT[f.agent]?.name || f.agent)}</span><button title="清除筛选">×</button>`;
+      el.innerHTML = `<span>${esc(f.project || AGENT[f.agent]?.name || f.agent)}</span><button title="필터 해제">×</button>`;
     } else el.hidden = true;
     this.onFilter?.(f);
     this.renderSessions();
@@ -228,30 +228,30 @@ export class Hud {
       groups.get(s.project).push(s);
     }
     let html = this.attentionHtml(attention, list.filter((s) => s.status === 'waiting' && s.guess).length);
-    if (attention.length && others.length) html += '<div class="other-sessions">其他会话</div>';
+    if (attention.length && others.length) html += '<div class="other-sessions">다른 세션</div>';
     for (const [project, items] of groups) {
       const top = items[0].status;
-      html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="只看这个项目"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(project)}</b><em>${items.length}</em></div>`;
+      html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="이 프로젝트만 보기"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(project)}</b><em>${items.length}</em></div>`;
       for (const s of items) {
-        const doing = s.status === 'waiting' ? esc(`${s.guess ? '疑似等待' : '已确认等待'} · ${s.reason || '查看终端提示'}`) : s.current ? `→ ${esc(s.current.label || s.current.tool)}` : esc(s.lastPrompt || '');
+        const doing = s.status === 'waiting' ? esc(`${s.guess ? '대기 추정' : '대기 확인됨'} · ${s.reason || '터미널 안내 확인'}`) : s.current ? `→ ${esc(s.current.label || s.current.tool)}` : esc(s.lastPrompt || '');
         html += `<div class="sess ${s.status}${s.id === this.sid && this.tab === 'detail' ? ' sel' : ''}" data-sid="${esc(s.id)}">
           <span class="dot" style="background:${STATUS[s.status].color}"></span>
           <div class="sess-main"><b>${esc(displayTitle(s))}</b><div class="sub">${agentTag(s.agent)}${doing} · ${fmtAgo(s.lastActivity, now)}</div></div>
-          ${s.status === 'waiting' ? `<span class="chip" style="--c:${STATUS.waiting.color}">${s.guess ? '疑似等待' : '已确认等待'}</span>` : sessionChip(s)}</div>`;
+          ${s.status === 'waiting' ? `<span class="chip" style="--c:${STATUS.waiting.color}">${s.guess ? '대기 추정' : '대기 확인됨'}</span>` : sessionChip(s)}</div>`;
       }
       html += '</div>';
     }
-    if (!list.length) html += `<div class="empty-tip">${this.filter ? '筛选条件下没有会话' : '还没有活跃的会话。<br>打开 Claude Code 或 Codex 干点活，这里就热闹了。'}</div>`;
-    if (hidden) html += `<div class="hidden-tip">另有 ${hidden} 个休眠或已退出会话</div>`;
+    if (!list.length) html += `<div class="empty-tip">${this.filter ? '필터 조건에 맞는 세션 없음' : '활성 세션 없음.<br>Claude Code나 Codex로 작업을 시키면 여기가 북적여요.'}</div>`;
+    if (hidden) html += `<div class="hidden-tip">외 ${hidden} 개 잠듦/종료 세션</div>`;
     this.put('sessions', html);
   }
 
   attentionHtml(list, suspected = 0) {
-    if (!list.length) return `<div class="attention-empty">暂无明确等待或停滞${suspected ? ` · ${suspected} 个疑似等待见下方` : ''}</div>`;
-    return `<section class="attention" aria-label="需要关注的会话"><div class="attention-head"><b>需要关注</b><span>${this.filter ? '当前筛选 · ' : ''}${list.length} 个会话</span></div>
+    if (!list.length) return `<div class="attention-empty">명확한 대기/멈춤 없음${suspected ? ` · ${suspected} 개 대기 추정, 아래 참고` : ''}</div>`;
+    return `<section class="attention" aria-label="주의가 필요한 세션"><div class="attention-head"><b>주의 필요</b><span>${this.filter ? '현재 필터 · ' : ''}${list.length} 개 세션</span></div>
       ${list.map((s) => { const info = attentionInfo(s); return `<button type="button" class="attention-row ${s.status}${s.id === this.sid && this.tab === 'detail' ? ' sel' : ''}" data-sid="${esc(s.id)}" style="--attention-color:${STATUS[s.status].color}">
         <span class="attention-top"><b>${esc(displayTitle(s))}</b><em>${info.label}</em></span>
-        <span class="attention-meta">${esc(AGENT[s.agent]?.name || s.agent)} · ${esc(s.project || '未知项目')}</span>
+        <span class="attention-meta">${esc(AGENT[s.agent]?.name || s.agent)} · ${esc(s.project || '알 수 없는 프로젝트')}</span>
         <span class="attention-reason">${esc(s.reason || stateInfo(s).text)}</span><span class="attention-advice">${esc(info.advice)} →</span></button>`; }).join('')}
     </section>`;
   }
@@ -268,28 +268,28 @@ export class Hud {
       const bar = Object.keys(CAT).map((k) => (cats[k] ? `<i style="width:${(cats[k] / total) * 100}%;background:${CAT[k].color}" title="${CAT[k].name} ${cats[k]}"></i>` : '')).join('');
       return `<div class="agent-card${this.filter?.agent === a ? ' sel' : ''}" data-agent="${a}" style="--c:${AGENT[a].color}">
         <div class="top"><i></i>${esc(AGENT[a].name)}</div>
-        <div class="nums"><span>在跑 <b>${live}</b></span><span>${this.demo ? '本次' : '今日'} <b>${b.turns || 0}</b> 轮</span><span><b>${fmtNum(b.tokens)}</b> tok</span></div>
+        <div class="nums"><span>실행 중 <b>${live}</b></span><span>${this.demo ? '이번' : '오늘'} <b>${b.turns || 0}</b> 턴</span><span><b>${fmtNum(b.tokens)}</b> tok</span></div>
         <div class="catbar">${bar}</div></div>`;
     }).join(''));
   }
 
-  // ---------- 时钟、天气、定时 ----------
+  // ---------- 时钟、날씨、예약 ----------
   setClock(now) {
     const p = localParts(now);
     $('clock-time').textContent = `${p.hh}:${p.mm}`;
-    $('clock-date').textContent = `${p.month}月${p.day}日 周${p.week}`;
+    $('clock-date').textContent = `${p.month}월 ${p.day}일 (${p.week})`;
   }
 
   setWeather(w, override) {
-    const text = w?.ok ? `${w.city} · ${w.text} ${Math.round(w.temp)}°` : '天气暂不可用';
-    $('clock-weather').textContent = override ? `${text}（演示：${override}）` : text;
+    const text = w?.ok ? `${w.city} · ${w.text} ${Math.round(w.temp)}°` : '날씨 사용 불가';
+    $('clock-weather').textContent = override ? `${text}(데모: ${override}）` : text;
   }
 
   setSchedule(items) {
     this.schedule = items || [];
     const top = this.schedule.filter((x) => x.enabled).slice(0, 4);
     this.put('sched-mini', top.length ? top.map((x) => `<div class="sched-row" title="${esc(x.command)}"><b>${esc(x.name)}</b><span>${x.next ? fmtHM(x.next) : esc(x.human)}</span></div>`).join('')
-      : '<div class="sched-row"><span>没有找到定时任务</span></div>');
+      : '<div class="sched-row"><span>예약 작업 없음</span></div>');
     if (this.tab === 'schedule') this.renderTab();
   }
 
@@ -344,7 +344,7 @@ export class Hud {
       : this.tab === 'agents' ? this.agentsHtml()
       : this.tab === 'events' ? this.eventsHtml(this.events) : '';
     if (this.html.drawer === html) return;
-    // 派单、添加 agent 的表单正在输入时不整块重绘
+    // 작업 보내기、추가 agent 的表单正在输入时不整块重绘
     if (this.tab === 'dispatch' && body.querySelector('form')) { this.renderJobs(); return; }
     if (this.tab === 'agents' && body.querySelector('#agent-form input:focus')) return;
     this.html.drawer = html;
@@ -361,7 +361,7 @@ export class Hud {
     }
   }
 
-  // 详情
+  // 상세
   async loadDetail() {
     if (!this.sid) return;
     const sid = this.sid;
@@ -388,31 +388,31 @@ export class Hud {
 
   detailHtml() {
     const d = this.detail;
-    if (!d) return '<div class="empty-tip">加载中…</div>';
-    if (d.missing) return '<div class="empty-tip">这个会话已经不在了</div>';
+    if (!d) return '<div class="empty-tip">불러오는 중…</div>';
+    if (d.missing) return '<div class="empty-tip">이 세션은 이미 없음</div>';
     const now = Date.now();
     const st = STATUS[d.status] || STATUS.idle;
     const t = d.today || {};
     let h = `<h3><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${st.color}"></span>${esc(displayTitle(d))}</h3>
-      <div class="row">${agentTag(d.agent)}${sessionChip(d)}<span class="hint" style="margin:0">${d.guess ? '状态为推断 · ' : ''}${fmtAgo(d.lastActivity, now)}活跃</span></div>
-      <div class="btns"><button class="btn" data-do="rename">改名</button><button class="btn" data-do="filter" data-project="${esc(d.project)}">只看这个项目</button></div>
+      <div class="row">${agentTag(d.agent)}${sessionChip(d)}<span class="hint" style="margin:0">${d.guess ? '상태는 추정 · ' : ''}${fmtAgo(d.lastActivity, now)}활성</span></div>
+      <div class="btns"><button class="btn" data-do="rename">이름 변경</button><button class="btn" data-do="filter" data-project="${esc(d.project)}">이 프로젝트만 보기</button></div>
       ${this.errorContextHtml()}
       ${this.taskCardHtml(d)}${this.turnSummaryHtml(d)}`;
-    let technical = `<div class="kv"><span>项目</span><b>${esc(d.project)}</b><span>目录</span><code>${esc(d.cwd || '—')}</code>
-      <span>模型</span><code>${esc(d.model || '—')}</code><span>权限模式</span><code>${esc(d.permissionMode || '—')}</code>
-      <span>开始于</span><span style="color:inherit">${d.createdAt ? `${fmtClock(d.createdAt)} · ${fmtAgo(d.createdAt, now)}` : '—'}</span>
-      <span>会话 ID</span><code>${esc(d.id)}</code></div>`;
-    if (d.current) technical += `<div class="box"><b>工具原始记录</b>：${esc(d.current.tool)} · ${esc(d.current.label || '')} · 已 ${fmtDur(now - d.current.since)}</div>`;
-    if (d.subagents?.length) technical += `<div class="box"><b>子代理 ${d.subagents.length} 个</b>${d.subagents.map((s) => `<br>· ${esc(s.label)} · ${fmtDur(now - s.since)}`).join('')}</div>`;
-    if (d.lastError) technical += `<div class="box err" id="error-detail"><b>最近错误 · ${fmtClock(d.lastError.ts)}</b><br>${esc(d.lastError.text || d.lastError.label || '暂无错误详情')}<br>历史错误不代表当前仍失败。</div>`;
-    if (d.lastPrompt) technical += `<h4>最近一次提问</h4><div class="box">${esc(d.lastPrompt)}</div>`;
-    technical += `<h4>${this.demo ? '本次演示统计' : '今日 Agent / 项目统计'}</h4><div class="hint">同一 Agent 在此项目的所有会话合计，与本轮摘要分开。</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>轮次</span></div><div><b>${t.tools || 0}</b><span>工具调用</span></div><div><b>${t.errors || 0}</b><span>出错</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
-    if (d.tokens) technical += `<div class="hint">本会话累计 tokens：${fmtNum(d.tokens)}</div>`;
+    let technical = `<div class="kv"><span>프로젝트</span><b>${esc(d.project)}</b><span>디렉터리</span><code>${esc(d.cwd || '—')}</code>
+      <span>모델</span><code>${esc(d.model || '—')}</code><span>권한 모드</span><code>${esc(d.permissionMode || '—')}</code>
+      <span>시작:</span><span style="color:inherit">${d.createdAt ? `${fmtClock(d.createdAt)} · ${fmtAgo(d.createdAt, now)}` : '—'}</span>
+      <span>세션 ID</span><code>${esc(d.id)}</code></div>`;
+    if (d.current) technical += `<div class="box"><b>도구 원본 기록</b>：${esc(d.current.tool)} · ${esc(d.current.label || '')} · 완료 ${fmtDur(now - d.current.since)}</div>`;
+    if (d.subagents?.length) technical += `<div class="box"><b>서브에이전트 ${d.subagents.length} 개</b>${d.subagents.map((s) => `<br>· ${esc(s.label)} · ${fmtDur(now - s.since)}`).join('')}</div>`;
+    if (d.lastError) technical += `<div class="box err" id="error-detail"><b>최근 오류 · ${fmtClock(d.lastError.ts)}</b><br>${esc(d.lastError.text || d.lastError.label || '오류 상세 없음')}<br>과거 오류가 현재도 실패 중이라는 뜻은 아님.</div>`;
+    if (d.lastPrompt) technical += `<h4>최근 질문</h4><div class="box">${esc(d.lastPrompt)}</div>`;
+    technical += `<h4>${this.demo ? '이번 데모 통계' : '오늘 Agent / 프로젝트 통계'}</h4><div class="hint">같은 Agent의 이 프로젝트 전체 세션 합계, 이번 턴 요약과 별개.</div><div class="mini-stats"><div><b>${t.turns || 0}</b><span>턴</span></div><div><b>${t.tools || 0}</b><span>도구 호출</span></div><div><b>${t.errors || 0}</b><span>오류</span></div><div><b>${fmtNum(t.tokens)}</b><span>tokens</span></div></div>`;
+    if (d.tokens) technical += `<div class="hint">이 세션 누적 tokens: ${fmtNum(d.tokens)}</div>`;
     if (d.tools?.length) {
-      technical += `<h4>工具耗时</h4><table><tr><th>工具</th><th class="num">次数</th><th class="num">平均</th><th class="num">最长</th><th class="num">出错</th></tr>${d.tools.slice(0, 12).map((x) => `<tr><td>${esc(x.tool)}</td><td class="num">${x.n}</td><td class="num">${fmtDur(x.avg)}</td><td class="num">${fmtDur(x.max)}</td><td class="num">${x.errors || ''}</td></tr>`).join('')}</table>`;
+      technical += `<h4>도구 소요 시간</h4><table><tr><th>도구</th><th class="num">횟수</th><th class="num">평균</th><th class="num">최장</th><th class="num">오류</th></tr>${d.tools.slice(0, 12).map((x) => `<tr><td>${esc(x.tool)}</td><td class="num">${x.n}</td><td class="num">${fmtDur(x.avg)}</td><td class="num">${fmtDur(x.max)}</td><td class="num">${x.errors || ''}</td></tr>`).join('')}</table>`;
     }
-    h += this.detailSection('technical', '技术详情', '模型、权限与累计统计', technical);
-    h += this.detailSection('timeline', '事件时间线', `最近 ${d.timeline?.length || 0} 条记录`, this.eventsHtml([...(d.timeline || [])].reverse(), true));
+    h += this.detailSection('technical', '기술 상세', '모델, 권한, 누적 통계', technical);
+    h += this.detailSection('timeline', '이벤트 타임라인', `최근 ${d.timeline?.length || 0} 개 기록`, this.eventsHtml([...(d.timeline || [])].reverse(), true));
     return h;
   }
 
@@ -424,45 +424,45 @@ export class Hud {
   errorContextHtml() {
     if (!this.errorTarget) return '';
     const ev = this.errorContext;
-    return `<section class="error-focus box err" tabindex="-1" aria-label="提醒关联的错误"><b>提醒关联的错误</b>
-      ${ev?.isError ? `<div class="hint">${esc(new Date(ev.ts).toLocaleString())} · ${esc(ev.tool || '运行')}</div><p>${esc(ev.errorText || ev.label || '暂无错误详情')}</p>${ev.label && ev.errorText ? `<div>${esc(ev.label)}</div>` : ''}` : `<p>${ev?.unavailable ? '暂时无法读取关联错误，请稍后重新打开提醒。' : '原错误已超出事件保留范围，或服务重启后记录已变化。暂无对应记录。'}</p>`}
-      <button class="btn" data-do="overview">返回任务概览</button></section>`;
+    return `<section class="error-focus box err" tabindex="-1" aria-label="알림과 연결된 오류"><b>알림과 연결된 오류</b>
+      ${ev?.isError ? `<div class="hint">${esc(new Date(ev.ts).toLocaleString())} · ${esc(ev.tool || '실행')}</div><p>${esc(ev.errorText || ev.label || '오류 상세 없음')}</p>${ev.label && ev.errorText ? `<div>${esc(ev.label)}</div>` : ''}` : `<p>${ev?.unavailable ? '연결된 오류를 읽을 수 없음, 잠시 후 알림을 다시 여세요.' : '원래 오류가 이벤트 보관 범위를 넘었거나 서비스 재시작 후 기록이 바뀜. 대응 기록 없음.'}</p>`}
+      <button class="btn" data-do="overview">작업 개요로</button></section>`;
   }
 
   taskCardHtml(d) {
     const info = stateInfo(d);
     const step = nextStep(d, { demo: this.demo, agentName: AGENT[d.agent]?.name });
     const resume = step.resume && !this.demo && AGENT[d.agent]?.resume ? `cd ${JSON.stringify(d.cwd || '.')} && ${AGENT[d.agent].resume(d.id)}` : '';
-    return `<section class="task-card" aria-label="任务卡片" style="--task-color:${STATUS[d.status]?.color || '#9aa0a6'}">
-      <div class="task-heading"><b>任务卡片</b><span>${esc(info.name)}</span></div>
-      <div class="task-label">任务目标</div><div class="task-goal">${esc((d.turnSummary ? d.turnSummary.prompt : d.lastPrompt) || d.title || '暂无记录')}</div>
-      <div class="task-label">当前动作</div><b class="task-action">${esc(currentAction(d))}</b>
+    return `<section class="task-card" aria-label="작업 카드" style="--task-color:${STATUS[d.status]?.color || '#9aa0a6'}">
+      <div class="task-heading"><b>작업 카드</b><span>${esc(info.name)}</span></div>
+      <div class="task-label">작업 목표</div><div class="task-goal">${esc((d.turnSummary ? d.turnSummary.prompt : d.lastPrompt) || d.title || '기록 없음')}</div>
+      <div class="task-label">현재 동작</div><b class="task-action">${esc(currentAction(d))}</b>
       <p>${esc(info.text)}${d.status === 'waiting' || d.status === 'stalled' ? `<br>${esc(d.reason || '')}` : ''}</p>
       <div class="task-advice"><b>${esc(step.title)}</b><p>${esc(step.text)}</p>${step.note ? `<small>${esc(step.note)}</small>` : ''}
-      ${resume ? `<button class="btn" data-do="copy" data-text="${esc(resume)}">复制恢复命令</button>` : ''}</div>
+      ${resume ? `<button class="btn" data-do="copy" data-text="${esc(resume)}">복구 명령 복사</button>` : ''}</div>
     </section>`;
   }
 
   turnSummaryHtml(d) {
     const r = d.turnSummary;
-    if (!r) return '<section class="turn-summary"><h4>本轮执行摘要</h4><div class="hint">暂无记录</div></section>';
-    const outcome = { running: '本轮进行中', unconfirmed: '结束情况未知', ended: '本轮已结束', interrupted: '本轮已中断', exited: '会话退出，未收到本轮结束事件', error: '本轮异常结束' }[r.outcome] || '暂无记录';
-    const date = (ts) => ts ? esc(new Date(ts).toLocaleString()) : '暂无记录';
-    const confirmation = { required: '有明确等待记录，请查看终端确认', suspected: '疑似需要确认，请检查终端', review: '请核对执行结果；结束事件不代表质量达标', unknown: '暂无明确确认请求记录' }[r.confirmation];
-    const count = (n) => r.coverage === 'partial' && !n ? '暂无记录' : `${n} 次`;
-    const records = `<div class="kv"><span>开始时间</span><b>${date(r.startedAt)}</b><span>结束时间</span><b>${date(r.endedAt)}</b>
-      <span>是否中断</span><b>${r.interrupted === true ? '是（有中断事件）' : r.interrupted === false ? '未记录中断事件' : '暂无记录'}</b><span>进一步确认</span><b>${esc(confirmation)}</b></div>
+    if (!r) return '<section class="turn-summary"><h4>이번 턴 실행 요약</h4><div class="hint">기록 없음</div></section>';
+    const outcome = { running: '이번 턴 진행 중', unconfirmed: '종료 상태 알 수 없음', ended: '이번 턴 종료됨', interrupted: '이번 턴 중단됨', exited: '세션이 종료됐으며 이번 턴 종료 이벤트를 받지 못함', error: '이번 턴 비정상 종료' }[r.outcome] || '기록 없음';
+    const date = (ts) => ts ? esc(new Date(ts).toLocaleString()) : '기록 없음';
+    const confirmation = { required: '명확한 대기 기록 있음, 터미널에서 확인', suspected: '확인이 필요해 보임, 터미널 확인', review: '실행 결과 확인 필요; 종료 이벤트가 품질 충족을 뜻하지는 않음', unknown: '명확한 확인 요청 기록 없음' }[r.confirmation];
+    const count = (n) => r.coverage === 'partial' && !n ? '기록 없음' : `${n} 회`;
+    const records = `<div class="kv"><span>시작 시간</span><b>${date(r.startedAt)}</b><span>종료 시간</span><b>${date(r.endedAt)}</b>
+      <span>중단 여부</span><b>${r.interrupted === true ? '예(중단 이벤트 있음)' : r.interrupted === false ? '중단 이벤트 기록 없음' : '기록 없음'}</b><span>추가 확인</span><b>${esc(confirmation)}</b></div>
       ${r.tools?.length ? `<div class="turn-tools">${r.tools.slice(0, 6).map((x) => `<span>${esc(x.tool)} × ${x.count}</span>`).join('')}</div>` : ''}
-      ${r.recentTools?.length ? `<ol class="turn-records">${r.recentTools.map((x) => `<li><time>${fmtClock(x.ts)}</time> ${x.sub ? '子代理 · ' : ''}${esc(x.label || x.tool)}</li>`).join('')}</ol>` : ''}`;
-    return `<section class="turn-summary" aria-label="本轮执行摘要"><h4>本轮执行摘要 <span>仅最近一轮</span></h4><b class="turn-outcome">${esc(outcome)}</b>
-      <div class="recap-metrics"><div><b>${r.durationMs == null ? '暂无记录' : fmtDur(r.durationMs)}</b><span>运行时长</span></div><div><b>${count(r.toolCalls)}</b><span>工具调用</span></div><div class="${r.toolErrors ? 'has-errors' : ''}"><b>${count(r.toolErrors)}</b><span>工具错误</span></div></div>
-      ${r.runtimeErrors ? `<div class="hint">另有 ${r.runtimeErrors} 次运行错误；时间线仅展示最近记录。</div>` : ''}
-      ${r.lastAction ? `<div class="hint">最后动作：${esc(toolAction(r.lastAction))}</div>` : ''}
-      <div class="hint">${r.coverage === 'partial' ? '记录不完整，数字仅为已观测值。' : '基于已收到的本轮事件。'}${!r.endedAt ? '未收到完整结束记录，暂不计算时长。' : '本轮结束不代表任务质量达标。'}</div>
-      ${this.detailSection('round-records', '本轮记录', '时间与工具明细', records)}</section>`;
+      ${r.recentTools?.length ? `<ol class="turn-records">${r.recentTools.map((x) => `<li><time>${fmtClock(x.ts)}</time> ${x.sub ? '서브에이전트 · ' : ''}${esc(x.label || x.tool)}</li>`).join('')}</ol>` : ''}`;
+    return `<section class="turn-summary" aria-label="이번 턴 실행 요약"><h4>이번 턴 실행 요약 <span>최근 1턴만</span></h4><b class="turn-outcome">${esc(outcome)}</b>
+      <div class="recap-metrics"><div><b>${r.durationMs == null ? '기록 없음' : fmtDur(r.durationMs)}</b><span>실행 시간</span></div><div><b>${count(r.toolCalls)}</b><span>도구 호출</span></div><div class="${r.toolErrors ? 'has-errors' : ''}"><b>${count(r.toolErrors)}</b><span>도구 오류</span></div></div>
+      ${r.runtimeErrors ? `<div class="hint">외 ${r.runtimeErrors} 회 실행 오류; 타임라인에는 최근 기록만 표시.</div>` : ''}
+      ${r.lastAction ? `<div class="hint">마지막 동작: ${esc(toolAction(r.lastAction))}</div>` : ''}
+      <div class="hint">${r.coverage === 'partial' ? '기록이 불완전해 숫자는 관측된 값일 뿐임.' : '수신한 이번 턴 이벤트 기준.'}${!r.endedAt ? '종료 기록이 불완전해 시간을 계산하지 않음.' : '이번 턴 종료가 작업 품질 충족을 뜻하지는 않음.'}</div>
+      ${this.detailSection('round-records', '이번 턴 기록', '시간·도구 내역', records)}</section>`;
   }
 
-  // 报表
+  // 통계
   async loadReport(force) {
     const r = this.report;
     if (!force && r.data && r.data.length === r.days && Date.now() - r.at < 60e3) return;
@@ -476,8 +476,8 @@ export class Hud {
   reportHtml() {
     const r = this.report;
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-${key}="${v}" class="${String(r[key]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-    let h = `<h3>报表</h3><div class="row" style="margin-top:8px">${seg('days', [[7, '近 7 天'], [30, '近 30 天']])}${seg('metric', [['turns', '轮次'], ['tokens', 'tokens'], ['minutes', '工作分钟']])}</div>`;
-    if (!r.data) return h + '<div class="empty-tip">加载中…</div>';
+    let h = `<h3>통계</h3><div class="row" style="margin-top:8px">${seg('days', [[7, '최근 7일'], [30, '최근 30일']])}${seg('metric', [['turns', '턴'], ['tokens', 'tokens'], ['minutes', '작업 분']])}</div>`;
+    if (!r.data) return h + '<div class="empty-tip">불러오는 중…</div>';
     const metric = r.metric;
     const val = (b) => (b?.[metric] || 0);
     const agents = this.snap?.agents?.map((a) => a.id) || Object.keys(AGENT);
@@ -496,10 +496,10 @@ export class Hud {
     });
     const grid = [0, 0.5, 1].map((f) => { const y = H - 18 - f * (H - 34); return `<line class="grid" x1="${pad}" x2="${W}" y1="${y}" y2="${y}"/><text x="${pad - 3}" y="${y + 3}" text-anchor="end">${fmtNum(max * f)}</text>`; }).join('');
     const total = r.data.reduce((acc, d) => sum(acc, d.total), {});
-    h += `<div class="big-total"><div><b>${total.turns || 0}</b><span>轮次</span></div><div><b>${total.tools || 0}</b><span>工具调用</span></div><div><b>${fmtNum(total.tokens)}</b><span>tokens</span></div><div><b>${Math.round(total.minutes || 0)}</b><span>工作分钟</span></div><div><b>${total.errors || 0}</b><span>出错</span></div></div>
+    h += `<div class="big-total"><div><b>${total.turns || 0}</b><span>턴</span></div><div><b>${total.tools || 0}</b><span>도구 호출</span></div><div><b>${fmtNum(total.tokens)}</b><span>tokens</span></div><div><b>${Math.round(total.minutes || 0)}</b><span>작업 분</span></div><div><b>${total.errors || 0}</b><span>오류</span></div></div>
       <div class="legend">${agents.map((a) => `<span><i style="background:${AGENT[a].color}"></i>${esc(AGENT[a].name)}</span>`).join('')}</div>
       <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${bars}</svg>`;
-    // 项目汇总
+    // 프로젝트汇总
     const projects = {};
     for (const d of r.data) for (const [p, b] of Object.entries(d.byProject || {})) {
       const x = projects[p] || (projects[p] = { agents: {} });
@@ -508,30 +508,30 @@ export class Hud {
     }
     const rows = Object.entries(projects).sort((a, b) => (b[1][metric] || 0) - (a[1][metric] || 0)).slice(0, 15);
     if (rows.length) {
-      h += `<h4>按项目</h4><table><tr><th>项目</th><th class="num">轮次</th><th class="num">工具</th><th class="num">出错</th><th class="num">tokens</th><th class="num">分钟</th></tr>${rows.map(([p, b]) => {
+      h += `<h4>프로젝트별</h4><table><tr><th>프로젝트</th><th class="num">턴</th><th class="num">도구</th><th class="num">오류</th><th class="num">tokens</th><th class="num">분</th></tr>${rows.map(([p, b]) => {
         const dots = Object.keys(b.agents).map((a) => `<span style="color:${AGENT[a]?.color}">●</span>`).join('');
         return `<tr><td>${dots} ${esc(p)}</td><td class="num">${b.turns || 0}</td><td class="num">${b.tools || 0}</td><td class="num">${b.errors || ''}</td><td class="num">${fmtNum(b.tokens)}</td><td class="num">${Math.round(b.minutes || 0)}</td></tr>`;
       }).join('')}</table>`;
-    } else h += '<div class="empty-tip">这段时间没有记录</div>';
+    } else h += '<div class="empty-tip">이 기간 기록 없음</div>';
     const cats = {};
     for (const d of r.data) for (const [k, n] of Object.entries(d.total?.cats || {})) cats[k] = (cats[k] || 0) + n;
     const ct = Object.values(cats).reduce((a, b) => a + b, 0);
-    if (ct) h += `<h4>工具类型</h4><div class="catbar" style="height:10px">${Object.keys(CAT).map((k) => (cats[k] ? `<i style="width:${(cats[k] / ct) * 100}%;background:${CAT[k].color}"></i>` : '')).join('')}</div>
+    if (ct) h += `<h4>도구 유형</h4><div class="catbar" style="height:10px">${Object.keys(CAT).map((k) => (cats[k] ? `<i style="width:${(cats[k] / ct) * 100}%;background:${CAT[k].color}"></i>` : '')).join('')}</div>
       <div class="legend" style="flex-wrap:wrap">${Object.keys(CAT).filter((k) => cats[k]).map((k) => `<span><i style="background:${CAT[k].color}"></i>${CAT[k].name} ${cats[k]}</span>`).join('')}</div>`;
     return h;
   }
 
-  // 定时
+  // 예약
   scheduleHtml() {
     const items = this.schedule;
-    let h = '<h3>定时任务</h3><div class="hint">来自本机 crontab、launchd、Claude 定时任务等；和 agent 有关的排在前面。</div>';
-    if (!items.length) return h + '<div class="empty-tip">没有找到定时任务</div>';
+    let h = '<h3>예약 작업</h3><div class="hint">로컬 crontab, launchd, Claude 예약 작업 등; agent 관련 항목이 앞에 표시.</div>';
+    if (!items.length) return h + '<div class="empty-tip">예약 작업 없음</div>';
     return h + items.map((x) => `<div class="sched"><div class="row"><b>${esc(x.name)}</b>${x.agentRelated ? '<span class="tag agent">agent</span>' : ''}<span class="tag${x.enabled ? '' : ' off'}">${esc(x.source)}</span></div>
-      <div class="hint" style="margin-top:2px">${esc(x.human || x.schedule)}${x.next ? ` · 下次 ${fmtClock(x.next).slice(0, 5)}（${fmtAgo(2 * Date.now() - x.next).replace('前', '后')}）` : ''}${x.enabled ? '' : ' · 已停用'}</div>
+      <div class="hint" style="margin-top:2px">${esc(x.human || x.schedule)}${x.next ? ` · 다음 ${fmtClock(x.next).slice(0, 5)}（${fmtAgo(2 * Date.now() - x.next).replace('전', '후')}）` : ''}${x.enabled ? '' : ' · 비활성'}</div>
       <code class="mono">${esc(x.command)}</code></div>`).join('');
   }
 
-  // 派单
+  // 작업 보내기
   async loadDispatch() {
     try { this.projects = await getJSON('/api/projects'); } catch { this.projects = []; }
     this.html.drawer = null;
@@ -548,14 +548,14 @@ export class Hud {
   }
 
   dispatchHtml() {
-    if (this.demo) return '<h3>演示模式</h3><div class="box">演示不会派发真实任务。请先退出演示，再使用派单。</div>';
+    if (this.demo) return '<h3>데모 모드</h3><div class="box">데모는 실제 작업을 보내지 않음. 먼저 데모를 종료한 뒤 작업 보내기를 사용하세요.</div>';
     const ps = this.projects || [];
-    return `<h3>派单</h3><div class="hint">在一个已有项目目录里启动无头 agent（<code class="mono">claude -p</code> / <code class="mono">codex exec</code>），跑完自动退出，进度会出现在小镇里。它拿到的权限和你在终端里直接运行一样。</div>
-      <form class="form"><label>交给谁</label><div class="seg" id="dispatch-agent">${Object.keys(AGENT).filter((a) => AGENT[a].resume).map((a, i) => `<button type="button" data-agent-pick="${a}" class="${i ? '' : 'on'}">${esc(AGENT[a].name)}</button>`).join('')}</div>
-      <label>在哪个项目</label><select name="cwd">${ps.length ? ps.map((p) => `<option value="${esc(p.cwd)}">${esc(p.name)} — ${esc(p.cwd)}</option>`).join('') : '<option value="">（还没有见过任何项目目录）</option>'}</select>
-      <label>任务</label><textarea name="prompt" placeholder="例如：跑一遍测试，把失败的用例修好"></textarea>
-      <div class="btns"><button class="btn primary" type="submit"${ps.length ? '' : ' disabled'}>派出去</button><span class="hint" id="dispatch-msg" style="margin:0;align-self:center"></span></div></form>
-      <h4>最近派出的任务</h4><div id="jobs"></div>`;
+    return `<h3>작업 보내기</h3><div class="hint">기존 프로젝트 디렉터리에서 헤드리스 agent 실행(<code class="mono">claude -p</code> / <code class="mono">codex exec</code>), 끝나면 자동 종료, 진행 상황은 타운에 표시됨. 받는 권한은 터미널에서 직접 실행할 때와 같음.</div>
+      <form class="form"><label>누구에게</label><div class="seg" id="dispatch-agent">${Object.keys(AGENT).filter((a) => AGENT[a].resume).map((a, i) => `<button type="button" data-agent-pick="${a}" class="${i ? '' : 'on'}">${esc(AGENT[a].name)}</button>`).join('')}</div>
+      <label>어느 프로젝트에서</label><select name="cwd">${ps.length ? ps.map((p) => `<option value="${esc(p.cwd)}">${esc(p.name)} — ${esc(p.cwd)}</option>`).join('') : '<option value="">(확인된 프로젝트 디렉터리 없음)</option>'}</select>
+      <label>작업</label><textarea name="prompt" placeholder="예: 테스트를 돌려 실패한 케이스 수정"></textarea>
+      <div class="btns"><button class="btn primary" type="submit"${ps.length ? '' : ' disabled'}>보내기</button><span class="hint" id="dispatch-msg" style="margin:0;align-self:center"></span></div></form>
+      <h4>최근 보낸 작업</h4><div id="jobs"></div>`;
   }
 
   renderJobs() {
@@ -563,10 +563,10 @@ export class Hud {
     if (!el) return;
     const jobs = this.jobs || [];
     const html = jobs.length ? jobs.map((j) => {
-      const st = j.exitCode == null ? ['运行中', STATUS.working.color] : j.exitCode === 0 ? ['已完成', STATUS.done.color] : [`退出码 ${j.exitCode}`, '#d64541'];
+      const st = j.exitCode == null ? ['실행 중', STATUS.working.color] : j.exitCode === 0 ? ['완료', STATUS.done.color] : [`종료 코드 ${j.exitCode}`, '#d64541'];
       return `<div class="job"><div class="row">${agentTag(j.agent)}<b title="${esc(j.prompt)}">${esc(j.prompt)}</b><span class="chip" style="--c:${st[1]}">${st[0]}</span></div>
-        <div class="hint" style="margin-top:3px">${esc(j.cwd)} · ${fmtAgo(j.startedAt)}${j.endedAt ? ` · 用时 ${fmtDur(j.endedAt - j.startedAt)}` : ''}</div>${j.tail ? `<pre>${esc(j.tail)}</pre>` : ''}</div>`;
-    }).join('') : '<div class="empty-tip">还没有派过任务</div>';
+        <div class="hint" style="margin-top:3px">${esc(j.cwd)} · ${fmtAgo(j.startedAt)}${j.endedAt ? ` · 소요 ${fmtDur(j.endedAt - j.startedAt)}` : ''}</div>${j.tail ? `<pre>${esc(j.tail)}</pre>` : ''}</div>`;
+    }).join('') : '<div class="empty-tip">보낸 작업 없음</div>';
     if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
   }
 
@@ -574,44 +574,44 @@ export class Hud {
     const agent = form.querySelector('[data-agent-pick].on')?.dataset.agentPick || 'claude';
     const cwd = form.cwd.value, prompt = form.prompt.value.trim();
     const msg = document.getElementById('dispatch-msg');
-    if (!prompt) { msg.textContent = '先写任务内容'; return; }
+    if (!prompt) { msg.textContent = '작업 내용부터 입력'; return; }
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
-    msg.textContent = '派单中…';
+    msg.textContent = '보내는 중…';
     try {
       await postJSON('/api/dispatch', { agent, cwd, prompt });
       form.prompt.value = '';
-      msg.textContent = '已派出';
+      msg.textContent = '보냄';
       this.loadJobs();
     } catch (e) { msg.textContent = e.message; }
     btn.disabled = false;
   }
 
-  // agent：检测本机装了哪些 agent，手动添加或移除
+  // agent：检测本机装了哪些 agent，手动추가或제거
   async loadAgents() {
     try { this.detected = await getJSON('/api/agents/detect'); } catch { this.detected = []; }
     if (this.tab === 'agents') this.renderTab();
   }
 
   agentsHtml() {
-    if (this.demo) return '<h3>演示模式</h3><div class="box">这里只展示模拟 Agent。退出演示后可管理真实 Agent。</div>';
+    if (this.demo) return '<h3>데모 모드</h3><div class="box">여기에는 모의 Agent만 표시. 데모 종료 후 실제 Agent 관리 가능.</div>';
     const list = this.detected;
     const known = new Set((list || []).map((a) => a.id));
     const added = Object.entries(AGENT).filter(([id]) => !known.has(id));
     const row = (a) => {
       const on = !!AGENT[a.id] || a.added;
-      const btn = on ? (a.log ? '<span class="hint" style="margin:0">读本机日志</span>' : `<button class="btn" data-agent-remove="${esc(a.id)}">移除</button>`)
-        : `<button class="btn primary" data-agent-add="${esc(a.id)}">添加</button>`;
-      const where = a.installed ? (a.path.includes('/bin/') ? `找到命令 <code class="mono">${esc(a.path)}</code>` : `找到配置目录 <code class="mono">${esc(a.path)}</code>`) : '本机没找到';
+      const btn = on ? (a.log ? '<span class="hint" style="margin:0">로컬 로그 읽기</span>' : `<button class="btn" data-agent-remove="${esc(a.id)}">제거</button>`)
+        : `<button class="btn primary" data-agent-add="${esc(a.id)}">추가</button>`;
+      const where = a.installed ? (a.path.includes('/bin/') ? `명령 찾음 <code class="mono">${esc(a.path)}</code>` : `설정 디렉터리 찾음 <code class="mono">${esc(a.path)}</code>`) : '로컬에서 못 찾음';
       return `<div class="agent-row"><i style="background:${a.color}"></i><div><b>${esc(a.name)}</b><div class="hint" style="margin:2px 0 0">${where}</div></div>${btn}</div>`;
     };
-    let h = `<h3>agent</h3><div class="hint">检测本机装了哪些 AI 编程 agent。添加后小镇里会为它开一个街区。Claude Code 和 Codex 直接读本机日志；其他 agent 需要把事件推给小镇，方法见下面。</div>`;
-    h += list ? list.map(row).join('') : '<div class="empty-tip">检测中…</div>';
-    if (added.length) h += `<h4>自定义添加的</h4>${added.map(([id, a]) => row({ id, name: a.name, color: a.color, installed: false, path: '', added: true, log: false }).replace('本机没找到', `标识 <code class="mono">${esc(id)}</code>`)).join('')}`;
-    h += `<h4>添加其他 agent</h4><form class="form" id="agent-form"><label>名称</label><input name="name" placeholder="例如：我的脚本 agent" maxlength="24">
-      <label>颜色</label><input name="color" type="color" value="#4aa3df">
-      <div class="btns"><button class="btn primary" type="submit">添加</button><span class="hint" id="agent-msg" style="margin:0;align-self:center"></span></div></form>
-      <h4>怎么把事件推给小镇</h4><div class="hint">支持 hook 的 agent：在它的 hook 配置里调用 <code class="mono">node scripts/hook.js &lt;标识&gt;</code>。其他程序：向 <code class="mono">POST /api/ingest</code> 推事件，格式见 README。</div>`;
+    let h = `<h3>agent</h3><div class="hint">로컬에 설치된 AI 코딩 agent를 감지합니다. 추가하면 타운에 해당 agent의 구역이 생깁니다. Claude Code와 Codex는 로컬 로그를 바로 읽고, 다른 agent는 타운으로 이벤트를 보내야 하며 방법은 아래를 참고하세요.</div>`;
+    h += list ? list.map(row).join('') : '<div class="empty-tip">감지 중…</div>';
+    if (added.length) h += `<h4>직접 추가한 것</h4>${added.map(([id, a]) => row({ id, name: a.name, color: a.color, installed: false, path: '', added: true, log: false }).replace('로컬에서 못 찾음', `식별자 <code class="mono">${esc(id)}</code>`)).join('')}`;
+    h += `<h4>다른 agent 추가</h4><form class="form" id="agent-form"><label>이름</label><input name="name" placeholder="예: 내 스크립트 agent" maxlength="24">
+      <label>색상</label><input name="color" type="color" value="#4aa3df">
+      <div class="btns"><button class="btn primary" type="submit">추가</button><span class="hint" id="agent-msg" style="margin:0;align-self:center"></span></div></form>
+      <h4>타운에 이벤트 보내는 방법</h4><div class="hint">hook 지원 agent: hook 설정에서 호출 <code class="mono">node scripts/hook.js &lt;식별자&gt;</code>. 다른 프로그램: 다음으로 전송  <code class="mono">POST /api/ingest</code> 이벤트 전송, 형식은 README 참고.</div>`;
     return h;
   }
 
@@ -620,25 +620,25 @@ export class Hud {
       if (kind === 'add') { const a = this.detected?.find((x) => x.id === id); await postJSON('/api/agents', { id, name: a?.name, color: a?.color }); }
       else await postJSON('/api/agents/remove', { id });
       if (kind === 'remove') delete AGENT[id];
-    } catch (e) { this.toast({ kind: 'error', title: kind === 'add' ? '添加失败' : '移除失败', body: e.message }); }
+    } catch (e) { this.toast({ kind: 'error', title: kind === 'add' ? '추가 실패' : '제거 실패', body: e.message }); }
     this.loadAgents();
   }
 
   async addAgent(form) {
     const name = form.name.value.trim();
     const msg = document.getElementById('agent-msg');
-    if (!name) { msg.textContent = '先填名称'; return; }
-    // 标识由名称生成；名称里没有英文字母或数字时（比如纯中文），用时间戳兜底
+    if (!name) { msg.textContent = '이름부터 입력'; return; }
+    // 식별자由이름生成；이름里没有英文字母或数字时（比如纯中文），用时间戳兜底
     const id = name.toLowerCase().replace(/[^a-z0-9_.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || `agent-${Date.now().toString(36)}`;
     try {
       await postJSON('/api/agents', { id, name, color: form.color.value });
       form.name.value = '';
-      msg.textContent = `已添加，标识 ${id}`;
+      msg.textContent = `추가됨, 식별자 ${id}`;
     } catch (e) { msg.textContent = e.message; }
     this.loadAgents();
   }
 
-  // 事件
+  // 이벤트
   pushEvent(ev) {
     this.events.unshift(ev);
     if (this.events.length > 200) this.events.length = 200;
@@ -646,9 +646,9 @@ export class Hud {
   }
 
   eventsHtml(list, inDetail) {
-    if (!list.length) return '<div class="empty-tip">还没有事件，agent 一干活这里就会滚动起来</div>';
+    if (!list.length) return '<div class="empty-tip">이벤트 없음, agent가 일하면 여기가 움직이기 시작함</div>';
     const names = new Map((this.snap?.sessions || []).map((s) => [s.id, displayTitle(s)]));
-    return `${inDetail ? '' : '<h3>实时事件</h3><div class="hint">最近 200 条，点击错误可直达关联记录。</div>'}<ul class="tl">${list.map((ev) => `<li${inDetail ? '' : ` data-sid="${esc(ev.sid)}"${ev.isError ? ` data-event-target="${esc(JSON.stringify({ seq: ev.seq, ts: ev.ts, toolId: ev.toolId }))}"` : ''} style="cursor:pointer"`}><time>${fmtClock(ev.ts)}</time><i class="ic" style="background:${eventColor(ev)}"></i>
+    return `${inDetail ? '' : '<h3>실시간 이벤트</h3><div class="hint">최근 200건, 오류를 누르면 관련 기록으로 바로 이동.</div>'}<ul class="tl">${list.map((ev) => `<li${inDetail ? '' : ` data-sid="${esc(ev.sid)}"${ev.isError ? ` data-event-target="${esc(JSON.stringify({ seq: ev.seq, ts: ev.ts, toolId: ev.toolId }))}"` : ''} style="cursor:pointer"`}><time>${fmtClock(ev.ts)}</time><i class="ic" style="background:${eventColor(ev)}"></i>
       <div class="tx${ev.isError ? ' err' : ''}">${inDetail ? '' : `<span class="who">${esc(AGENT[ev.agent]?.name || ev.agent)} · ${esc(names.get(ev.sid) || ev.project)}：</span>`}${esc(eventText(ev))}</div></li>`).join('')}</ul>`;
   }
 
@@ -666,10 +666,10 @@ export class Hud {
       this.errorTarget = null; this.errorContext = undefined; this.renderTab(); $('drawer-body').scrollTop = 0; return;
     }
     if (act?.dataset.do === 'rename' && this.detail) {
-      const name = prompt('给这个会话起个好认的名字（只存在本机浏览器，留空恢复原名）', displayTitle(this.detail));
+      const name = prompt('이 세션에 알아보기 쉬운 이름 지정(이 브라우저에만 저장, 비우면 원래 이름)', displayTitle(this.detail));
       if (name !== null) { rename(this.detail.id, name.trim()); this.html = {}; this.renderSessions(); this.renderTab(); }
     } else if (act?.dataset.do === 'copy') {
-      navigator.clipboard?.writeText(act.dataset.text).then(() => { act.textContent = '已复制'; setTimeout(() => (act.textContent = '复制恢复命令'), 1500); });
+      navigator.clipboard?.writeText(act.dataset.text).then(() => { act.textContent = '복사됨'; setTimeout(() => (act.textContent = '복구 명령 복사'), 1500); });
     } else if (act?.dataset.do === 'filter') this.setFilter({ project: act.dataset.project });
     const ev = t.closest('li[data-sid]');
     if (ev) this.openDetail(ev.dataset.sid, ev.dataset.eventTarget ? JSON.parse(ev.dataset.eventTarget) : null);
@@ -685,7 +685,7 @@ export class Hud {
     const el = document.createElement('div');
     el.className = `toast${guess ? ' low-priority' : ''}`;
     el.style.setProperty('--c', color);
-    if (sid) { el.dataset.sid = sid; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${title}，打开会话详情`); }
+    if (sid) { el.dataset.sid = sid; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${title}, 세션 상세 열기`); }
     if (target) el.dataset.eventTarget = JSON.stringify(target);
     el.innerHTML = `<b>${esc(title)}</b>${body ? `<span>${esc(body)}</span>` : ''}`;
     const box = $('toasts');

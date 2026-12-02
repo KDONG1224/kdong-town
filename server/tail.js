@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 const CHUNK = 8 * 1024 * 1024;
 
 /**
- * 只追加的 jsonl 增量读取：记住每个文件的偏移，只交出完整的新行。
+ * 只追加的 jsonl 增量읽기：记住매개파일的偏移，只交出完整的新行。
  * filter(line) 返回 false 的行不做 JSON.parse（跳过体积大又用不上的记录）。
  */
 export class Tailer {
@@ -20,7 +20,7 @@ export class Tailer {
     try { st = await fs.stat(file); } catch { return false; }
     let f = this.files.get(file);
     if (!f) { f = { offset: 0, size: 0, mtimeMs: 0, rest: Buffer.alloc(0) }; this.files.set(file, f); }
-    if (st.size < f.offset) { f.offset = 0; f.rest = Buffer.alloc(0); } // 文件被截断或重写
+    if (st.size < f.offset) { f.offset = 0; f.rest = Buffer.alloc(0); } // 파일被截断或重쓰기
     if (st.size === f.offset) { f.mtimeMs = st.mtimeMs; return false; }
     const fh = await fs.open(file, 'r');
     try {
@@ -30,7 +30,7 @@ export class Tailer {
         const { bytesRead } = await fh.read(buf, 0, len, f.offset);
         if (!bytesRead) break;
         f.offset += bytesRead;
-        // 按字节切到最后一个换行，避免把多字节字符劈开
+        // 按字节切到最후월개换行，避免把多字节字符劈켜기
         const chunk = buf.subarray(0, bytesRead);
         const lastNl = chunk.lastIndexOf(10);
         if (lastNl === -1) { f.rest = Buffer.concat([f.rest, chunk]); continue; }

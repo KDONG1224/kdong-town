@@ -1,8 +1,8 @@
-// 街区布局常量（街区局部坐标）：环境装饰与物流线共用同一份坐标；每个 agent 一个街区
+// 街区布局常量（街区局部坐标）：环境装饰与物流线共用同월份坐标；매개 agent 월개街区
 export const ISLAND = { hw: 36, hd: 26 };
 export const HUB = { x: -2, z: 0, r: 4.8 };
 export const PLAZA = { x: 16, z: 0, r: 6.5 };
-export const DISTRICT = { w: ISLAND.hw * 2, d: ISLAND.hd * 2 }; // 画布网格：街区一格一个，边挨着边
+export const DISTRICT = { w: ISLAND.hw * 2, d: ISLAND.hd * 2 }; // 画布网格：街区월格월개，边挨着边
 export const FACTORY_X = -25;
 export const SLOT_Z = [-18, -12, -6, 0, 6, 12, 18];
 export const POND = { x: 1, z: 16, r: 3.8 };
@@ -19,7 +19,7 @@ function segDist(x, z, ax, az, bx, bz) {
   return Math.hypot(x - ax - t * dx, z - az - t * dz);
 }
 
-/** 该位置是否被建筑、传送带或水面占用（种树、摆装饰时避开） */
+/** 该位置是否被建筑、传送带或水面占用（种树、摆装饰时避켜기） */
 export function blocked(x, z, pad = 0) {
   if (Math.abs(x) > ISLAND.hw - 0.8 - pad || Math.abs(z) > ISLAND.hd - 0.8 - pad) return true;
   if (Math.hypot(x - HUB.x, z - HUB.z) < HUB.r + 1.8 + pad) return true;

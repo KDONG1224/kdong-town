@@ -1,23 +1,23 @@
-// Open-Meteo 免费接口，无需 key；默认北京，可用环境变量改城市
-const CITY = process.env.AT_CITY || '北京';
+// Open-Meteo 免费接口，无需 key；默认베이징，可用环境变量수정城市
+const CITY = process.env.AT_CITY || '베이징';
 const LAT = +(process.env.AT_LAT || 39.9042);
 const LON = +(process.env.AT_LON || 116.4074);
 const TTL = 15 * 60e3;
 
 let cache = null;
 
-// WMO 天气代码 → 场景天气
+// WMO 날씨代码 → 场景날씨
 function kindOf(code) {
-  if (code === 0) return ['clear', '晴'];
-  if (code <= 2) return ['partly', '多云'];
-  if (code === 3) return ['cloudy', '阴'];
-  if (code === 45 || code === 48) return ['fog', '雾'];
-  if (code >= 51 && code <= 67) return ['rain', code >= 61 ? '雨' : '小雨'];
-  if (code >= 71 && code <= 77) return ['snow', '雪'];
-  if (code >= 80 && code <= 82) return ['rain', '阵雨'];
-  if (code >= 85 && code <= 86) return ['snow', '阵雪'];
-  if (code >= 95) return ['storm', '雷雨'];
-  return ['partly', '多云'];
+  if (code === 0) return ['clear', '맑음'];
+  if (code <= 2) return ['partly', '구름 많음'];
+  if (code === 3) return ['cloudy', '흐림'];
+  if (code === 45 || code === 48) return ['fog', '안개'];
+  if (code >= 51 && code <= 67) return ['rain', code >= 61 ? '비' : '약한 비'];
+  if (code >= 71 && code <= 77) return ['snow', '눈'];
+  if (code >= 80 && code <= 82) return ['rain', '소나기'];
+  if (code >= 85 && code <= 86) return ['snow', '소낙눈'];
+  if (code >= 95) return ['storm', '뇌우'];
+  return ['partly', '구름 많음'];
 }
 
 export async function getWeather() {
@@ -34,7 +34,7 @@ export async function getWeather() {
       sunrise: Date.parse(j.daily.sunrise[0] + ':00Z') - j.utc_offset_seconds * 1000, sunset: Date.parse(j.daily.sunset[0] + ':00Z') - j.utc_offset_seconds * 1000, fetchedAt: Date.now(),
     };
   } catch (e) {
-    cache = { ok: false, city: CITY, lat: LAT, lon: LON, kind: 'partly', text: '天气获取失败', temp: null, fetchedAt: Date.now() - TTL + 60e3, error: String(e.message || e) };
+    cache = { ok: false, city: CITY, lat: LAT, lon: LON, kind: 'partly', text: '날씨 불러오기 실패', temp: null, fetchedAt: Date.now() - TTL + 60e3, error: String(e.message || e) };
   }
   return cache;
 }

@@ -1,4 +1,4 @@
-// 仅保存最近一轮的观测值；不依赖 24 小时事件环，也不使用会话累计统计。
+// 仅保存최근월턴的观测值；不依赖 24 시간이벤트环，也不使用세션累计统计。
 import { clip } from './util.js';
 
 export class TurnRecord {
@@ -27,7 +27,7 @@ export class TurnRecord {
       if (call.started) return;
       call.started = true;
       this.calls.set(ev.toolId, call);
-      const tool = ev.tool || '工具';
+      const tool = ev.tool || '도구';
       this.toolCalls++;
       this.tools.set(tool, (this.tools.get(tool) || 0) + 1);
       const action = { tool, cat: ev.cat, label: clip(ev.label, 60), ts, sub: !!ev.sub };
