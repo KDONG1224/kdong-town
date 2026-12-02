@@ -19,7 +19,7 @@ const TINTED = ['body', 'head', 'armL', 'armR']; // 机器人的外壳是浅灰�
 const partsOf = (kind) => Object.keys(MODELS).filter((k) => k.startsWith(`agent-${kind}_`)).map((k) => [k.slice(kind.length + 7), MODELS[k]]);
 
 /** 烘焙好的角色：매개部건월개网格，원래点가동轴上 */
-function figure(agent, color) {
+export function figure(agent, color) {
   const kind = kindOf(agent), g = new THREE.Group(), parts = {};
   const tint = kind === 'bot' && bakedMat(MODELS['agent-bot_body'].material.map, color);
   for (const [name, m] of partsOf(kind)) {

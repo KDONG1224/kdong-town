@@ -15,6 +15,7 @@ import { stateInfo } from './task.js';
 import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
 import { GROUPS, BOT_NAME } from './groups.js';
+import { NpcSystem } from './npcs.js';
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
 
 const prefs = loadPrefs();
@@ -74,6 +75,7 @@ await loadTown(); // 烘焙好的모델和布局（public/assets）
 releaseTextures(renderer);
 const world = new World();
 if (T.town) addTownStatic(world); // kdong: 마을 전체를 한 판으로 구운 배치
+const npcs = new NpcSystem(world); // kdong: 상태를 보여 주는 NPC
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
 
@@ -328,6 +330,7 @@ function onState(s) {
     actors.hq.setSessions(hl);
     world.hq.el.querySelector('span').textContent = STATUS[actors.hq.state]?.text || '지휘';
   }
+  npcs.sync(s.sessions);
   if (!replay) parcels.reconcile(s.sessions);
   alerts.badge(s.sessions.filter((x) => x.status === 'waiting' && !x.guess).length);
   if (newDemoRun && s.demo.sid) {
@@ -893,12 +896,13 @@ function loop(now) {
   world.update(dt, t, camera, controls.target);
   for (const a of Object.values(actors)) if (shown(a.root)) a.update(dt, t, camera);
   parcels.update(dt, t);
+  npcs.update(dt, t);
   renderer.render(world.scene, camera);
   labels.render(world.scene, camera);
   if (now - lastMap > 250) { lastMap = now; drawMinimap(); }
 
   const tank = document.body.classList.contains('tank');
-  const fast = tour || replay || tank || world.rain.visible || world.snow.visible || world.flash > 0 || parcels.moving() || Object.values(actors).some((a) => a.busy());
+  const fast = tour || replay || tank || world.rain.visible || world.snow.visible || world.flash > 0 || parcels.moving() || npcs.moving() || Object.values(actors).some((a) => a.busy());
   // 萤火虫只在别的东西需要重画时顺带动，夜里没动静也能完全停帧
   const ambient = world.envMoving || Object.values(actors).some((a) => !a.calm())
     || Object.values(world.districts).some((d) => d.factories.some((f) => f.status === 'working' || f.status === 'waiting'));

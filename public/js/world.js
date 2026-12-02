@@ -273,13 +273,13 @@ export class World {
     this.scene.add(this.ground);
     // 森林：매개树원래型월批实例，镜头走到哪长到哪；树下压월圈柔和的影子
     this.trees = Object.keys(MODELS).filter((k) => /^tree\d$/.test(k)).sort().map((k) => {
-      const im = new THREE.InstancedMesh(MODELS[k].geometry, MODELS[k].material, 3000);
+      const im = new THREE.InstancedMesh(MODELS[k].geometry, MODELS[k].material, 6000);
       im.count = 0;
       this.scene.add(im);
       return im;
     });
     const blob = new THREE.MeshBasicMaterial({ map: radialTex('rgba(18,28,40,0.55)', 'rgba(18,28,40,0)'), transparent: true, depthWrite: false });
-    this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blob, 8000);
+    this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blob, 16000);
     this.blobs.count = 0;
     this.blobs.renderOrder = 1;
     this.scene.add(this.blobs);
@@ -288,7 +288,7 @@ export class World {
 
   /** 镜头附近的森林：按块生成，块坐标定了树就定了；避켜기街区；离镜头越远看得越广 */
   updateForest(target) {
-    const radius = Math.round(clamp(this.camDist * 1.5, 90, 220) / 30) * 30;
+    const radius = Math.round(clamp(this.camDist * 1.5, 90, 360) / 30) * 30; // kdong: 멀리서도 숲이 끝나 보이지 않게(원래 220)
     const cx0 = Math.floor((target.x - radius) / CHUNK), cx1 = Math.floor((target.x + radius) / CHUNK);
     const cz0 = Math.floor((target.z - radius) / CHUNK), cz1 = Math.floor((target.z + radius) / CHUNK);
     const key = [cx0, cx1, cz0, cz1].join();
@@ -318,13 +318,13 @@ export class World {
         const pick = r(), size = r(), ry = (r() - 0.5) * 0.8, tall = r(), keep = r();
         if (Math.hypot(x - cx, z - cz) > radius) continue;
         // 林子有疏有密：大部분地方是稀疏的树，起伏最低的地方才是林间空地
-        const dens = clamp(0.3 + (noise2(x / 45, z / 45) - 0.3) * 1.8) * 0.85;
+        const dens = 0.95; // kdong: 바깥 숲도 빈틈없이 (원래 노이즈로 빈터를 냄)
         if (keep > dens) continue;
         if (ds.some((o) => Math.abs(x - o.x) < o.W && Math.abs(z - o.z) < o.D)) continue;
         if (this.townHalf ? Math.abs(x) < this.townHalf && Math.abs(z) < this.townHalf : this.hq && this.hq.blocked(x, z)) continue; // kdong: 마을 안은 구운 나무
         const idx = pick < 0.08 ? 7 : pick > 0.9 ? 6 : Math.floor(pick * 6.6) % 6;
         const im = this.trees[idx];
-        if (!im || im.count >= 3000 || nb >= 8000) continue;
+        if (!im || im.count >= 6000 || nb >= 16000) continue;
         const k = 0.8 + size * 0.55;
         im.setMatrixAt(im.count++, m.compose(p.set(x, 0, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(k, k * (0.9 + tall * 0.25), k)));
         // 影子顺着阳光方向（往右후方）拉长，和街区里烘焙的树影월致
@@ -410,8 +410,10 @@ export class World {
     this.scene.background.copy(bg);
     this.scene.fog.color.copy(bg);
     const far = Math.max(0, this.camDist - 75); // 拉远看全图时안개跟着退켜기
-    this.scene.fog.near = mix(90, 25, e.fog) + far;
-    this.scene.fog.far = mix(220, 105, e.fog) + far * 1.6;
+    // kdong: 축소해도 흐려지지 않게 안개를 아주 멀리 둔다 (원래 거리 따라 90~220)
+    void far;
+    this.scene.fog.near = 4000;
+    this.scene.fog.far = 8000;
 
     this.glowMat.opacity = n * 0.9;
     this.poolMat.opacity = n * 0.55;
