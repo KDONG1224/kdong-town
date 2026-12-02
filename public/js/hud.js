@@ -1,3 +1,5 @@
+import { BOT_NAME } from './groups.js';
+const pname = (p) => BOT_NAME[p] || p; // kdong: 폴더 이름 대신 한국어 봇 이름
 // 2D 패널：统计条、세션列表、右侧抽屉（상세 / 통계 / 예약 / 작업 보내기 / 이벤트）、도구 바、提示
 import { getJSON, postJSON } from './api.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
@@ -27,10 +29,11 @@ const ICONS = {
   report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   dispatch: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
   collaborate: '<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>',
+  command: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>',
   agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>',
 };
 const TOOLS = [
-  ['home', '전체 보기'], ['rotL', '좌회전'], ['rotR', '우회전'], ['zoomIn', '확대'], ['zoomOut', '축소'], '|',
+  ['command', '지휘'], ['home', '전체 보기'], ['rotL', '좌회전'], ['rotR', '우회전'], ['zoomIn', '확대'], ['zoomOut', '축소'], '|',
   ['labels', '이름표'], ['tour', '둘러보기'], ['tank', '어항'], ['weather', '날씨'], ['time', '낮/밤'], ['quality', '화질'], '|',
   ['music', '음악: 끔'], ['sound', '알림음: 끔'], ['audio', '음량'], ['notify', '알림'], ['replay', '다시 보기'], ['report', '통계'], ['panel', '패널'],
 ];
@@ -231,7 +234,7 @@ export class Hud {
     if (attention.length && others.length) html += '<div class="other-sessions">다른 세션</div>';
     for (const [project, items] of groups) {
       const top = items[0].status;
-      html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="이 프로젝트만 보기"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(project)}</b><em>${items.length}</em></div>`;
+      html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="이 프로젝트만 보기"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(pname(project))}</b><em>${items.length}</em></div>`;
       for (const s of items) {
         const doing = s.status === 'waiting' ? esc(`${s.guess ? '대기 추정' : '대기 확인됨'} · ${s.reason || '터미널 안내 확인'}`) : s.current ? `→ ${esc(s.current.label || s.current.tool)}` : esc(s.lastPrompt || '');
         html += `<div class="sess ${s.status}${s.id === this.sid && this.tab === 'detail' ? ' sel' : ''}" data-sid="${esc(s.id)}">
@@ -398,7 +401,7 @@ export class Hud {
       <div class="btns"><button class="btn" data-do="rename">이름 변경</button><button class="btn" data-do="filter" data-project="${esc(d.project)}">이 프로젝트만 보기</button></div>
       ${this.errorContextHtml()}
       ${this.taskCardHtml(d)}${this.turnSummaryHtml(d)}`;
-    let technical = `<div class="kv"><span>프로젝트</span><b>${esc(d.project)}</b><span>디렉터리</span><code>${esc(d.cwd || '—')}</code>
+    let technical = `<div class="kv"><span>프로젝트</span><b>${esc(pname(d.project))}</b><span>디렉터리</span><code>${esc(d.cwd || '—')}</code>
       <span>모델</span><code>${esc(d.model || '—')}</code><span>권한 모드</span><code>${esc(d.permissionMode || '—')}</code>
       <span>시작:</span><span style="color:inherit">${d.createdAt ? `${fmtClock(d.createdAt)} · ${fmtAgo(d.createdAt, now)}` : '—'}</span>
       <span>세션 ID</span><code>${esc(d.id)}</code></div>`;
@@ -510,7 +513,7 @@ export class Hud {
     if (rows.length) {
       h += `<h4>프로젝트별</h4><table><tr><th>프로젝트</th><th class="num">턴</th><th class="num">도구</th><th class="num">오류</th><th class="num">tokens</th><th class="num">분</th></tr>${rows.map(([p, b]) => {
         const dots = Object.keys(b.agents).map((a) => `<span style="color:${AGENT[a]?.color}">●</span>`).join('');
-        return `<tr><td>${dots} ${esc(p)}</td><td class="num">${b.turns || 0}</td><td class="num">${b.tools || 0}</td><td class="num">${b.errors || ''}</td><td class="num">${fmtNum(b.tokens)}</td><td class="num">${Math.round(b.minutes || 0)}</td></tr>`;
+        return `<tr><td>${dots} ${esc(pname(p))}</td><td class="num">${b.turns || 0}</td><td class="num">${b.tools || 0}</td><td class="num">${b.errors || ''}</td><td class="num">${fmtNum(b.tokens)}</td><td class="num">${Math.round(b.minutes || 0)}</td></tr>`;
       }).join('')}</table>`;
     } else h += '<div class="empty-tip">이 기간 기록 없음</div>';
     const cats = {};
@@ -649,7 +652,7 @@ export class Hud {
     if (!list.length) return '<div class="empty-tip">이벤트 없음, agent가 일하면 여기가 움직이기 시작함</div>';
     const names = new Map((this.snap?.sessions || []).map((s) => [s.id, displayTitle(s)]));
     return `${inDetail ? '' : '<h3>실시간 이벤트</h3><div class="hint">최근 200건, 오류를 누르면 관련 기록으로 바로 이동.</div>'}<ul class="tl">${list.map((ev) => `<li${inDetail ? '' : ` data-sid="${esc(ev.sid)}"${ev.isError ? ` data-event-target="${esc(JSON.stringify({ seq: ev.seq, ts: ev.ts, toolId: ev.toolId }))}"` : ''} style="cursor:pointer"`}><time>${fmtClock(ev.ts)}</time><i class="ic" style="background:${eventColor(ev)}"></i>
-      <div class="tx${ev.isError ? ' err' : ''}">${inDetail ? '' : `<span class="who">${esc(AGENT[ev.agent]?.name || ev.agent)} · ${esc(names.get(ev.sid) || ev.project)}：</span>`}${esc(eventText(ev))}</div></li>`).join('')}</ul>`;
+      <div class="tx${ev.isError ? ' err' : ''}">${inDetail ? '' : `<span class="who">${esc(AGENT[ev.agent]?.name || ev.agent)} · ${esc(names.get(ev.sid) || pname(ev.project))}：</span>`}${esc(eventText(ev))}</div></li>`).join('')}</ul>`;
   }
 
   onDrawerClick(e) {

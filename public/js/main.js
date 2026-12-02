@@ -57,9 +57,9 @@ controls.maxPolarAngle = 1.1; // kdong: 너무 눕혀 보지 않게
 controls.minDistance = 30;
 // kdong: 확대·이동 범위 제한. 좁은(세로) 화면은 더 멀리까지 허용
 const narrow = () => Math.max(1, 1.6 / camera.aspect) ** 0.7;
-const fitMax = () => (controls.maxDistance = 330 * narrow());
+const fitMax = () => (controls.maxDistance = 215 * narrow()); // kdong: 마을 전체가 겨우 들어오는 정도까지만
 fitMax();
-const PAN_LIMIT = { x: 100, z: 100 };
+const PAN_LIMIT = { x: 55, z: 55 };
 controls.addEventListener('change', () => {
   const t = controls.target;
   const d = new THREE.Vector3(clamp(t.x, -PAN_LIMIT.x, PAN_LIMIT.x) - t.x, 0, clamp(t.z, -PAN_LIMIT.z, PAN_LIMIT.z) - t.z);
@@ -584,6 +584,7 @@ async function onAction(act, value) {
       else collaboration.close();
       break;
     case 'showDetail': prefs.panel = true; if (document.body.classList.contains('tank')) setTank(false); break;
+    case 'command': openCommand(); break;
     case 'home': stopTour(); home(); break;
     case 'rotL': orbit(-45); break;
     case 'rotR': orbit(45); break;
@@ -917,3 +918,35 @@ switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').ca
 
 // kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
 window.__town = { camera, controls }; // kdong: 디버그(서버 캡처용)
+
+// ---------- kdong: 지휘 — 본부에서 봇에게 지시 ----------
+const cmdBox = document.createElement('div');
+cmdBox.className = 'card command-box';
+cmdBox.hidden = true;
+cmdBox.innerHTML = `<header><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
+  <label>받을 봇<select data-bot></select></label>
+  <label>지시<textarea data-text rows="4" maxlength="2000" placeholder="예: 오늘 공고 새로 나온 거 있는지 확인해줘"></textarea></label>
+  <div class="row"><span data-msg></span><button class="btn primary" data-send>보내기</button></div>`;
+document.body.appendChild(cmdBox);
+const cmdSel = cmdBox.querySelector('[data-bot]');
+cmdSel.innerHTML = Object.entries(GROUPS).flatMap(([g, G]) => G.bots.map((b) => `<option value="${b}" data-group="${g}">${G.name} · ${BOT_NAME[b] || b}</option>`)).join('');
+function openCommand(project) {
+  if (project && BOT_NAME[project]) cmdSel.value = project;
+  cmdBox.hidden = false;
+  cmdBox.querySelector('[data-msg]').textContent = '';
+  cmdBox.querySelector('[data-text]').focus();
+}
+cmdBox.querySelector('[data-x]').onclick = () => { cmdBox.hidden = true; };
+cmdBox.querySelector('[data-send]').onclick = async () => {
+  const text = cmdBox.querySelector('[data-text]').value.trim(), project = cmdSel.value, msg = cmdBox.querySelector('[data-msg]');
+  if (!text) { msg.textContent = '지시를 써 주세요'; return; }
+  msg.textContent = '보내는 중…';
+  try {
+    const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text }) })).json();
+    if (!r.ok) { msg.textContent = r.error || '실패'; return; }
+    msg.textContent = `${BOT_NAME[project]}에게 보냈어요. 답은 그 건물 대화에서 보여요`;
+    cmdBox.querySelector('[data-text]').value = '';
+    const g = cmdSel.selectedOptions[0].dataset.group, D = world.districts[g];
+    if (D) npcs.dispatch(D, D.slots.indexOf(project));
+  } catch (e) { msg.textContent = e.message; }
+};

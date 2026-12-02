@@ -5,7 +5,7 @@
 // ponytail: 길찾기 없이 정해진 마당·광장 안에서만 걷는다. 동시 최대 20명
 import * as THREE from 'three';
 import { figure } from './agents.js';
-import { T } from './world.js';
+import { T, MODELS } from './world.js';
 
 const MAX = 20, SPEED = 1.6, SCALE = 0.42;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -14,6 +14,7 @@ export class NpcSystem {
   constructor(world) {
     this.world = world;
     this.items = new Map(); // key -> npc
+    this.flights = []; // 지시 소포: 본부 → 중계소 → 작업장
     this.group = new THREE.Group();
     world.scene.add(this.group);
   }
@@ -76,9 +77,34 @@ export class NpcSystem {
     return new THREE.Vector3(z.c.x + Math.cos(a) * r, z.c.y, z.c.z + Math.sin(a) * r);
   }
 
-  moving() { return this.items.size > 0; }
+  moving() { return this.items.size > 0 || this.flights.length > 0; }
+
+  /** 지시 소포 하나를 본부에서 그 작업장까지 컨베이어를 거꾸로 타고 보낸다 */
+  dispatch(D, slot) {
+    if (slot < 0 || !D.belts1[slot]) return;
+    const m = new THREE.Group();
+    m.add(MODELS.parcel.clone());
+    if (MODELS.tape) { const t = MODELS.tape.clone(); t.material = t.material.clone(); t.material.color.set('#e07a5f'); m.add(t); }
+    m.scale.setScalar(1.3);
+    this.group.add(m);
+    const legs = [D.belt2, D.belts1[slot]].map((b) => ({ curve: b.curve, len: b.len }));
+    this.flights.push({ m, legs, leg: 0, u: 1, factory: D.factories[slot] });
+  }
 
   update(dt, t) {
+    this.flights = this.flights.filter((f) => {
+      const L = f.legs[f.leg];
+      f.u -= (6 * dt) / L.len; // 거꾸로(끝 → 처음)
+      if (f.u <= 0) {
+        if (++f.leg >= f.legs.length) { f.m.removeFromParent(); f.factory?.group && (f.factory.group.scale.y = 1.08, setTimeout(() => { f.factory.group.scale.y = 1; }, 250)); return false; }
+        f.u = 1;
+      }
+      const C = f.legs[f.leg].curve, p = C.getPointAt(Math.max(0, f.u));
+      f.m.position.set(p.x, p.y + 0.35 + Math.abs(Math.sin(t * 8)) * 0.12, p.z);
+      const tan = C.getTangentAt(Math.max(0, f.u));
+      f.m.rotation.y = Math.atan2(-tan.x, -tan.z);
+      return true;
+    });
     for (const [k, n] of this.items) {
       n.s = Math.min(1, Math.max(0, n.s + (n.leaving ? -dt : dt) * 2.5));
       if (n.leaving && n.s === 0) { n.g.removeFromParent(); this.items.delete(k); continue; }

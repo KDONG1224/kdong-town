@@ -1,3 +1,4 @@
+import { BOT_NAME } from './groups.js';
 import { getJSON } from './api.js';
 import { AGENT, esc, displayTitle, STATUS } from './util.js';
 import { currentAction, stateInfo, nextStep } from './task.js';
@@ -150,7 +151,7 @@ export class Inspector {
     const agentName = AGENT[d.agent]?.name || d.agent;
     const instruction = p.latestInstruction;
     const step = nextStep(d, { demo: this.snap?.mode === 'demo', agentName });
-    const html = mode === 'agent' ? `<section class="agent-work"><div class="row"><span class="chip" style="--c:${STATUS[d.status]?.color || '#999'}">${esc(stateInfo(d).name)}</span><span>${esc(d.project)}</span></div>
+    const html = mode === 'agent' ? `<section class="agent-work"><div class="row"><span class="chip" style="--c:${STATUS[d.status]?.color || '#999'}">${esc(stateInfo(d).name)}</span><span>${esc(BOT_NAME[d.project] || d.project)}</span></div>
       <h3>${esc(d.turnSummary?.prompt || d.lastPrompt || displayTitle(d))}</h3><div class="work-action">${esc(currentAction(d))}</div><p class="hint">${esc(step.text)}</p>
       <h4>최근 사용자 지시${instruction?.truncated ? '(내용이 길어 잘림)' : !instruction ? '(로그 요약만)' : '(로그 기록)'}</h4><div class="instruction-text">${esc(instruction?.text || d.lastPrompt || '지시 기록 없음')}</div>
       ${this.messages.filter((m) => m.role === 'assistant').length ? `<h4>최근 공개 답변 / 진행 상황</h4>${this.messageHtml(this.messages.filter((m) => m.role === 'assistant').at(-1), agentName)}` : '<p class="hint">공개 답변 기록 없음.</p>'}
