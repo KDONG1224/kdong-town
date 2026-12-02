@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { World, loadTown, releaseTextures } from './world.js';
+import { World, loadTown, releaseTextures, T, addTownStatic, makeWing } from './world.js';
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
@@ -73,6 +73,7 @@ controls.update();
 await loadTown(); // 烘焙好的모델和布局（public/assets）
 releaseTextures(renderer);
 const world = new World();
+if (T.town) addTownStatic(world); // kdong: 마을 전체를 한 판으로 구운 배치
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
 
@@ -105,9 +106,15 @@ function placeDistrict(agent) {
 function ensureAgent(id) {
   if (world.districts[id] || actors[id]) return;
   if (!AGENT[id]) setAgents([{ id }]);
+  if (T.town && T.town.wings[id]) { // kdong: 통째로 구운 마을의 구역
+    makeWing(world, id, AGENT[id]);
+    actors[id] = new AgentActor(world, id);
+    actors[id].root.visible = false;
+    return;
+  }
   if (id === 'hq') { // kdong: 본부는 구역이 아니라 가운데 단 하나
     const spokes = Object.values(GROUPS).filter((g) => g.dir).map((g) => DIRS[g.dir][0].map((v) => v * (HQ_GAP - 2.8) / HQ_GAP));
-    const hq = world.addHQ(AGENT.hq, HQ_R, spokes, PONDS);
+    const hq = world.addHQ(AGENT.hq, T.town ? T.town.hqR : HQ_R, T.town ? [] : spokes, T.town ? [] : PONDS, !!T.town);
     actors.hq = new AgentActor(world, 'hq', hq);
     actors.hq.root.scale.setScalar(2);
     actors.hq.onClick = (agent) => inspector.openAgent(agent);
@@ -259,7 +266,7 @@ function onState(s) {
     // kdong: 우리 구역은 봇마다 고정 작업장. 세션이 없어도 '잠듦' 건물로 남는다
     const fixed = GROUPS[a]?.dir && GROUPS[a].bots;
     if (fixed) {
-      const pick = SLOT_PICK[fixed.length] || fixed.map((_, i) => i);
+      const pick = T.town ? fixed.map((_, i) => i) : SLOT_PICK[fixed.length] || fixed.map((_, i) => i);
       D.activeSlots.clear();
       for (let i = 0; i < D.slots.length; i++) {
         const k = pick.indexOf(i), proj = fixed[k];
@@ -454,7 +461,7 @@ function zoom(f) {
 }
 // 全景：把所有街区框进画面
 function home(instant = false) {
-  const ps = Object.values(world.districts).map((d) => d.group.position);
+  const ps = T.town ? [[-1, -1], [1, 1]].map(([a, b]) => new THREE.Vector3(a * T.town.tw * 0.36, 0, b * T.town.tw * 0.36)) : Object.values(world.districts).map((d) => d.group.position);
   if (!ps.length) ps.push(new THREE.Vector3());
   const box = new THREE.Box3().setFromPoints(ps);
   const c = box.getCenter(new THREE.Vector3());

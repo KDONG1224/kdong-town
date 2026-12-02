@@ -1008,8 +1008,11 @@ def setup():
     sc.render.engine = 'CYCLES'
     try:
         prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'
+        for dt in ('METAL', 'HIP', 'CUDA', 'OPTIX'):  # kdong: 윈도 미니PC(780M)는 HIP
+            try: prefs.compute_device_type = dt; break
+            except TypeError: continue
         prefs.get_devices()
+        if not any(dv.type != 'CPU' for dv in prefs.devices): raise RuntimeError('GPU 없음')
         for dv in prefs.devices: dv.use = True
         sc.cycles.device = 'GPU'
     except Exception as e:
@@ -1018,6 +1021,7 @@ def setup():
     sc.render.bake.margin = 6
     # 天空光：物理天空（拿不到就退回纯色），太阳方向与阳光一致
     world = bpy.data.worlds.new('w')
+    if world.node_tree is None: world.use_nodes = True  # kdong: 구버전 대비
     nt = world.node_tree
     bg = nt.nodes['Background']
     try:
@@ -1135,6 +1139,270 @@ def floor_for_bake(coll, y=0.0, r=6):
     return b.done()
 
 
+
+# ================= kdong: KDONG Town 전체 배치 (가운데 본부 + 4방향 구역) =================
+# 구역(wing)은 원본 구역과 같은 로컬 좌표(작업장 x=-25, 중계소 x=-2, 로컬 +x 가 본부 쪽)로 만들고
+# 물체째 돌려서 제자리에 놓는다. 광장·산책로는 없고 길은 "작업장 → 중계소 → 본부" 컨베이어뿐.
+K_HQ_R = 9.0          # 본부 단 반지름
+K_GAP_H = 24.0        # 본부 중심 ~ 중계소 중심
+K_TW = 120            # 마을 전체 바닥 한 변
+K_WINGS = {           # 방향: (웹 회전 θ, 본부→구역 단위벡터 u(x,z), 작업장 z 목록)
+    'money':   (-math.pi / 2, (0, -1), [-13.5, -4.5, 4.5, 13.5]),
+    'home':    (math.pi,      (1, 0),  [-13.5, -4.5, 4.5, 13.5]),
+    'career':  (math.pi / 2,  (0, 1),  [-10, 0, 10]),
+    'content': (0.0,          (-1, 0), [-6, 6]),
+}
+K_PONDS = [(26, 26, 3.8), (-26, 26, 3.4), (26, -26, 3.4), (-26, -26, 3.8)]
+K_LAMPS = [(11.5, 11.5), (-11.5, 11.5), (11.5, -11.5), (-11.5, -11.5)]
+
+
+def k_origin(u):
+    return (u[0] * (K_GAP_H - 2), u[1] * (K_GAP_H - 2))  # 로컬 원점: 중계소(로컬 x=-2)가 본부에서 K_GAP_H
+
+
+def k_w(wing, x, z):
+    """구역 로컬 (x, z) → 웹 월드 (x, z). three 의 rotation.y(θ) 와 같은 변환"""
+    th, u, _ = K_WINGS[wing]
+    ox, oz = k_origin(u)
+    c, s = math.cos(th), math.sin(th)
+    return (ox + x * c + z * s, oz - x * s + z * c)
+
+
+def k_l(wing, x, z):
+    """웹 월드 → 구역 로컬"""
+    th, u, _ = K_WINGS[wing]
+    ox, oz = k_origin(u)
+    dx, dz = x - ox, z - oz
+    c, s = math.cos(th), math.sin(th)
+    return (dx * c - dz * s, dx * s + dz * c)
+
+
+def k_place(objs, wing):
+    th, u, _ = K_WINGS[wing]
+    ox, oz = k_origin(u)
+    R = Matrix.Translation(bl(ox, 0, oz)) @ Matrix.Rotation(th, 4, 'Z')
+    for ob in objs: ob.matrix_world = R @ ob.matrix_world
+
+
+def k_belt(b, pts):
+    """원본 build_district 의 컨베이어와 같은 모양"""
+    b.ribbon(M_('rubber'), pts, 1.06, 0)
+    b.ribbon(M_('galv'), pts, 1.3, -0.16)
+    for side in (0.6, -0.6):
+        sp = offset(pts, side)
+        for i in range(1, len(sp)): b.seg(M_('galv'), sp[i - 1], sp[i], 0.05, 0.24, 0.02)
+    for i in range(1, len(pts)):
+        p, q = pts[i - 1], pts[i]
+        ang = -math.atan2(q[2] - p[2], q[0] - p[0])
+        if i % 2 == 0: b.box(M_('rubber'), 0.035, 0.03, 1.0, q[0], q[1] + 0.015, q[2], ry=ang)
+        if i % 8 == 4:
+            for side in (0.52, -0.52):
+                lp = offset([p, q], side)[1]
+                b.box(M_('galv'), 0.08, BELT_Y - 0.16, 0.08, lp[0], (BELT_Y - 0.16) / 2, lp[2])
+            b.box(M_('galv'), 0.05, 0.05, 1.04, q[0], 0.25, q[2], ry=ang)
+            b.box(M_('steel_dark'), 0.2, 0.02, 1.25, q[0], 0.01, q[2], ry=ang)
+
+
+def k_hub(b):
+    hx, hz, hr = HUB['x'], HUB['z'], HUB['r']
+    b.cyl(M_('concrete'), hr + 0.4, hr + 0.6, BELT_Y - 0.1, hx, (BELT_Y - 0.1) / 2, hz, seg=72)
+    b.cyl(M_('steel'), hr - 0.1, hr - 0.1, 0.1, hx, BELT_Y - 0.05, hz, seg=72)
+    b.torus(M_('yellow'), hr - 0.35, 0.06, hx, BELT_Y, hz, seg=(72, 6))
+    for i in range(16):
+        a = i / 16 * 2 * math.pi
+        b.box(M_('steel_dark'), hr - 1.3, 0.012, 0.025, hx + math.cos(a) * (hr / 2 + 0.25), BELT_Y + 0.003, hz + math.sin(a) * (hr / 2 + 0.25), ry=-a)
+        b.cyl(M_('steel_dark'), 0.05, 0.05, 0.03, hx + math.cos(a) * (hr - 0.6), BELT_Y + 0.01, hz + math.sin(a) * (hr - 0.6), seg=8)
+    b.cyl(M_('steel'), 0.7, 0.85, 1.4, hx, BELT_Y + 0.7, hz, seg=36)
+    b.torus(M_('teal_light'), 0.76, 0.06, hx, BELT_Y + 1.2, hz, seg=(36, 8))
+    b.cyl(M_('steel_dark'), 0.5, 0.7, 0.12, hx, BELT_Y + 1.46, hz, seg=36)
+    b.torus(M_('steel'), hr + 0.05, 0.1, hx, BELT_Y, hz, seg=(72, 8))
+    b.annulus(M_('paving_dark'), hr + 0.6, hr + 1.6, hx, 0.015, hz)
+
+
+def k_wing(coll, wing, rnd):
+    """한 구역: 작업장 마당·선반·울타리, 작업장→중계소 컨베이어, 중계소, 중계소→본부 컨베이어(로컬 +x)"""
+    _, _, zs = K_WINGS[wing]
+    b = Builder(coll)
+    span = max(abs(z) for z in zs) + 3.2
+    b.box(M_('concrete'), 12.5, 0.2, span * 2, -24.75, 0.0, 0, bevel=0.04)
+    for z in zs:
+        b.box(M_('yellow'), 12, 0.012, 0.1, -24.75, 0.106, z + 3)
+        b.box(M_('yellow'), 0.1, 0.012, 4.6, -21.3, 0.106, z)
+    rx = FACTORY_X - 4.3
+    for z in zs:
+        for dx in (-0.45, 0.45):
+            for dz in (-1.15, 1.15):
+                b.box(M_('blue_paint'), 0.08, 1.8, 0.08, rx + dx, 1.0, z + dz)
+        for y in (0.35, 0.95, 1.55):
+            for dx in (-0.45, 0.45): b.box(M_('orange_paint'), 0.06, 0.1, 2.36, rx + dx, 0.1 + y, z)
+            b.box(M_('galv'), 0.9, 0.03, 2.3, rx, 0.15 + y, z)
+        for y in (0.35, 0.95, 1.55):
+            for dz in (-0.75, 0, 0.75):
+                if rnd.random() < 0.3: continue
+                k = 0.4 + rnd.random() * 0.14
+                b.box(M_('cardboard'), k, k * (0.8 + rnd.random() * 0.3), k, rx + (rnd.random() - 0.5) * 0.12, 0.17 + y + k * 0.45, z + dz, ry=(rnd.random() - 0.5) * 0.2, bevel=0.015)
+    fx0, fx1, fz = -30.7, -19, span - 0.3
+    x = fx0
+    while x <= fx1:
+        for s in (-1, 1): b.cyl(M_('yellow'), 0.04, 0.04, 0.9, x, 0.55, s * fz, seg=8)
+        x += 1.3
+    z = -fz
+    while z <= fz:
+        b.cyl(M_('yellow'), 0.04, 0.04, 0.9, fx0, 0.55, z, seg=8)
+        z += 1.3
+    for y in (0.55, 0.98):
+        for s in (-1, 1): b.tube(M_('yellow'), [(fx0, y, s * fz), (fx1, y, s * fz)], 0.035)
+        b.tube(M_('yellow'), [(fx0, y, -fz), (fx0, y, fz)], 0.035)
+    belts1 = []
+    for z in zs:
+        th = math.pi - (z / 18) * 0.75
+        end = (HUB['x'] + (HUB['r'] + 0.15) * math.cos(th), BELT_Y, HUB['z'] + (HUB['r'] + 0.15) * math.sin(th))
+        pre = (HUB['x'] + (HUB['r'] + 2.6) * math.cos(th), BELT_Y, HUB['z'] + (HUB['r'] + 2.6) * math.sin(th))
+        pts = catmull([(FACTORY_X + 3.3, BELT_Y, z), (-17.5, BELT_Y, z), ((-17.5 + pre[0]) / 2, BELT_Y, (z + pre[2]) / 2 + (z - pre[2]) * 0.12), pre, end])
+        belts1.append(dict(pts=pts, angle=th))
+        k_belt(b, pts)
+    # 중계소 → 본부 가장자리(로컬 x = K_GAP_H - 2 - K_HQ_R)
+    hq_x = K_GAP_H - 2
+    pts2 = catmull([(HUB['x'] + HUB['r'] + 0.15, BELT_Y, 0), (hq_x - K_HQ_R - 0.2, BELT_Y, 0)])
+    k_belt(b, pts2)
+    k_hub(b)
+    objs = b.done()
+    k_place(objs, wing)
+    # 원본 작업장 건물(그림자용, 내보내지 않음)
+    return belts1, pts2
+
+
+def k_pond(b, px, pz, pr, seed):
+    b.disk(M_('water'), pr, px, 0.03, pz, seg=72)
+    b.annulus(M_('sand'), pr - 0.1, pr + 0.6, px, 0.02, pz, seg=72)
+    r2 = random.Random(seed)
+    for i in range(46):
+        a, rr, k = i / 46 * 2 * math.pi + r2.random() * 0.1, pr + 0.15 + r2.random() * 0.4, 0.14 + r2.random() * 0.2
+        b.sphere(M_('rock'), 1, px + math.cos(a) * rr, 0.05, pz + math.sin(a) * rr, k * 1.4, k * 0.7, k, seg=(7, 5))
+    reed = pbr('reed', '#7a8a3c', 0.8, pattern='flat')
+    for _ in range(40):
+        a = r2.random() * 2 * math.pi
+        rr = pr - 0.2 - r2.random() * 0.4
+        if math.sin(a) < 0.2: continue
+        h = 0.5 + r2.random() * 0.5
+        b.cyl(reed, 0.01, 0.018, h, px + math.cos(a) * rr, h / 2, pz + math.sin(a) * rr, seg=4)
+    pad = pbr('lily', '#4f8a3a', 0.6, pattern='noise', scale=6, vary='#3b6e2c')
+    k = pr / 3.8
+    for lx, lz, lr in ((-1.6, -0.8, 0.45), (1.2, 1.4, 0.38), (0.6, -1.9, 0.34), (-0.4, 1.9, 0.42), (2.2, -0.4, 0.3), (-2.3, 0.9, 0.36)):
+        b.cyl(pad, lr, lr, 0.015, px + lx * k, 0.045, pz + lz * k, seg=20)
+    for lx, lz in ((-1.6, -0.8), (-0.4, 1.9)):
+        b.sphere(pbr('lotus', '#f4b6c8', 0.5, pattern='flat', sss=0.3), 0.1, px + lx * k, 0.1, pz + lz * k, seg=(10, 6))
+
+
+def k_hq(b, rnd):
+    """본부 단: 원본 광장과 같은 재질, 구역마다 도착 작업대·팔레트·반품함"""
+    pr = K_HQ_R
+    b.cyl(M_('concrete_dark'), pr, pr + 0.2, 0.5, 0, 0.25, 0, seg=128)
+    b.cyl(M_('paving'), pr - 0.15, pr - 0.15, 0.02, 0, 0.505, 0, seg=128)
+    b.annulus(M_('paving_dark'), pr * 0.36, pr * 0.44, 0, 0.52, 0, seg=96)
+    b.torus(M_('concrete'), pr - 0.05, 0.12, 0, 0.5, 0, seg=(128, 8))
+    spots = {}
+    for wing, (_, u, _) in K_WINGS.items():
+        d = Vector((-u[0], 0, -u[1]))          # 본부 안쪽으로 들어오는 방향
+        perp = Vector((-d.z, 0, d.x))
+        c = Vector((u[0], 0, u[1])) * (pr - 3.4) + Vector((0, 0.5, 0))
+        at = lambda a, s: c + d * a + perp * s
+        rot = -math.atan2(d.z, d.x)
+        bench = at(0, 0)
+        b.box(M_('wood'), 1.2, 0.1, 2.2, bench.x, 0.5 + 0.75, bench.z, ry=rot, bevel=0.02)
+        for lx, lz in ((-0.5, -1.0), (0.5, -1.0), (-0.5, 1.0), (0.5, 1.0)):
+            q = bench + d * lx + perp * lz
+            b.box(M_('steel_dark'), 0.06, 0.7, 0.06, q.x, 0.5 + 0.35, q.z, ry=rot)
+        pallet = at(0.4, 2.6)
+        for s in (-1, 0, 1):
+            q = pallet + perp * (s * 0.8)
+            b.box(M_('wood'), 1.9, 0.12, 0.26, q.x, 0.5 + 0.06, q.z, ry=rot)
+        rej = at(0.2, -2.6)
+        b.box(M_('red_paint'), 1.2, 0.1, 1.2, rej.x, 0.56, rej.z)
+        for wx, wz, sx, sz in ((0.55, 0, 0.1, 1.2), (-0.55, 0, 0.1, 1.2), (0, 0.55, 1.2, 0.1), (0, -0.55, 1.2, 0.1)):
+            b.box(M_('red_paint'), sx, 0.8, sz, rej.x + wx, 0.9, rej.z + wz)
+        spots[wing] = dict(center=tuple(c), dir=tuple(d), perp=tuple(perp), bench=tuple(bench), benchTop=1.3,
+                           pallet=tuple(pallet), palletTop=0.68, reject=tuple(rej), agentPos=(0, 0.5, 0))
+    return spots
+
+
+def k_blocked(x, z, belts, pad=0.0):
+    if abs(x) > K_TW / 2 - 0.8 - pad or abs(z) > K_TW / 2 - 0.8 - pad: return True
+    if math.hypot(x, z) < K_HQ_R + 1.8 + pad: return True
+    for px, pz, pr in K_PONDS:
+        if math.hypot(x - px, z - pz) < pr + 0.9 + pad: return True
+    for lx, lz in K_LAMPS:
+        if math.hypot(x - lx, z - lz) < 0.9 + pad: return True
+    for wing, (_, _, zs) in K_WINGS.items():
+        lx, lz = k_l(wing, x, z)
+        span = max(abs(v) for v in zs) + 3.2
+        if -31.5 < lx < -18.3 and abs(lz) < span + 0.6: return True
+        if math.hypot(lx - HUB['x'], lz - HUB['z']) < HUB['r'] + 1.8 + pad: return True
+        if HUB['x'] < lx < K_GAP_H - 2 and abs(lz) < 1.6 + pad: return True
+    return any(abs(p[0] - x) < 1.1 and abs(p[2] - z) < 1.1 for p in belts)
+
+
+def build_town(coll):
+    rnd = random.Random(42)
+    info = dict(hqR=K_HQ_R, wings={})
+    belts_world = []
+    for wing in K_WINGS:
+        belts1, pts2 = k_wing(coll, wing, rnd)
+        w = lambda p: (round(k_w(wing, p[0], p[2])[0], 3), p[1], round(k_w(wing, p[0], p[2])[1], 3))
+        th = K_WINGS[wing][0]
+        b1 = [dict(pts=[w(p) for p in bt['pts']], angle=bt['angle'] - th) for bt in belts1]
+        b2 = [w(p) for p in pts2]
+        for bt in b1: belts_world.extend(bt['pts'][::3])
+        belts_world.extend(b2[::3])
+        hx, hz = k_w(wing, HUB['x'], HUB['z'])
+        info['wings'][wing] = dict(rot=th, slots=K_WINGS[wing][2], hub=(round(hx, 3), round(hz, 3)),
+                                   factories=[[round(v, 3) for v in k_w(wing, FACTORY_X, z)] for z in K_WINGS[wing][2]],
+                                   belts1=b1, belt2=dict(pts=b2, angle=-th))
+    b = Builder(coll)
+    spots = k_hq(b, rnd)
+    for wing, s in spots.items(): info['wings'][wing]['plaza'] = s
+    for i, (px, pz, pr) in enumerate(K_PONDS): k_pond(b, px, pz, pr, 11 + i)
+    for lx, lz in K_LAMPS: street_lamp(b, lx, lz)
+    trees = []
+    x = -K_TW / 2 + 0.9
+    while x < K_TW / 2 - 0.5:
+        z = -K_TW / 2 + 0.9
+        while z < K_TW / 2 - 0.5:
+            tx, tz = x + (rnd.random() - 0.5) * 1.3, z + (rnd.random() - 0.5) * 1.3
+            if rnd.random() >= 0.12 and not k_blocked(tx, tz, belts_world, 0.4):
+                trees.append((tx, tz, 0.75 + rnd.random() * 0.55, rnd.random()))
+            z += 1.75
+        x += 1.75
+    b.done()
+    info['trees'] = place_trees(coll, trees, rnd)
+    info['lamps'] = [(lx + 0.42, 2.36, lz) for lx, lz in K_LAMPS]
+    info['ponds'] = K_PONDS
+    info['tw'] = K_TW
+    return info
+
+
+def build_town_domes(coll):
+    """중계소 유리 돔: 원본 build_dome 을 구역마다 만들어 돌려 놓는다"""
+    for wing in K_WINGS:
+        tmp = collection(f'dome_{wing}')
+        build_dome(tmp)
+        objs = list(tmp.objects)
+        k_place(objs, wing)
+        for o in objs:
+            tmp.objects.unlink(o); coll.objects.link(o)
+
+
+def build_town_factories(coll):
+    """그림자용 작업장 건물(내보내지 않음)"""
+    for wing, (_, _, zs) in K_WINGS.items():
+        for slot, z in enumerate(zs):
+            before = set(coll.objects)
+            build_factory(coll, slot, 'on')
+            new = list(set(coll.objects) - before)
+            for o in new: o.location = bl(FACTORY_X, 0, z)
+            k_place(new, wing)
+
+
 def main():
     sc = setup()
     build_protos()
@@ -1153,32 +1421,25 @@ def main():
         bake(sc, t, f'tree{i}', 512, 64)
         tree_objs.append(t)
 
-    # 街区：车间（彩色屋顶）、树、玻璃罩框架都在场，阴影一起烘进地面
+    # kdong: 마을 전체(본부 + 4구역)를 한 덩어리로 굽는다. 웹은 town.json 의 town 배치를 읽는다
     c = collection('district')
-    meta['layout'] = build_district(c)
+    meta['town'] = build_town(c)
     fc = collection('factories_shadow')
-    # build_factory 自带 Builder，在原点建好再挪到车间位置
-    for slot, z in enumerate(SLOT_Z):
-        before = set(fc.objects)
-        build_factory(fc, slot, 'on')
-        for o in set(fc.objects) - before: o.location = bl(FACTORY_X, 0, z)
+    build_town_factories(fc)
     dome = collection('dome')
-    build_dome(dome)
+    build_town_domes(dome)
     glass = [o for o in dome.objects if o.data.materials[0].name == 'dome_glass']
     frame = [o for o in dome.objects if o not in glass]
-    gc = collection('dome_glass')  # 玻璃不参与烘焙：Cycles 里玻璃会挡住阳光，把转盘烘成黑的
+    gc = collection('dome_glass')
     for o in glass: dome.objects.unlink(o); gc.objects.link(o)
-    # 地面先用草地材质参与烘焙（给建筑和树提供草地的反光），之后换成白色单独烘出阴影图
     gcol = collection('ground')
-    gp = ground_plane(gcol, 'ground', HW * 2, HD * 2, M_('grass'))
+    gp = ground_plane(gcol, 'ground', K_TW, K_TW, M_('grass'))
     only(sc, [c, fc, dome, gcol])
     static = merge([o for o in c.objects if o.type == 'MESH'] + frame, 'district')
-    unwrap(static, 0.001)
-    bake(sc, static, 'district', 3072, 256)  # 4096 显存要 85MB，3072 约 48MB，清晰度差别很小
-    gray = pbr('gray', '#808080', 0.95, pattern='flat')  # 用白色会亮到截断，灰色留出余量，网页再按 groundLit 归一化
+    unwrap(static, 0.0005)
+    bake(sc, static, 'district', 4096, 256)
+    gray = pbr('gray', '#808080', 0.95, pattern='flat')
     gp.data.materials.clear(); gp.data.materials.append(gray)
-    # 亮度基准：同样的灰色地面放在空旷处（没有任何遮挡）烘一小块，网页按它把阴影图归一化，
-    # 这样街区里不在阴影中的地面，和外面无限大地的亮度完全一样
     rcol = collection('ground_ref')
     rp = ground_plane(rcol, 'ground_ref', 60, 60, gray)
     only(sc, [rcol])
@@ -1187,8 +1448,7 @@ def main():
     os.remove(os.path.join(OUT, 'ground-ref.webp'))
     meta['groundLit'] = round(((lit + 0.055) / 1.055) ** 2.4, 4)
     only(sc, [c, fc, dome, gcol])
-    # 边缘 2.5 米内逐渐过渡到无遮挡的亮度，街区地面和外面的大地柔和地接上
-    bake_image(sc, gp, gray, 'district-shadow', 2048, 256, fade=(2.5 / (HW * 2), 2.5 / (HD * 2), lit))
+    bake_image(sc, gp, gray, 'district-shadow', 4096, 256, fade=(2.5 / K_TW, 2.5 / K_TW, lit))
     only(sc, [gc])
     g = merge(glass, 'dome_glass')
     plain(g, 'dome_glass', '#eef6fb')

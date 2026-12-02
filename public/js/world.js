@@ -213,13 +213,15 @@ export class World {
 
   /** kdong: 가운데 원식이 본부. 둥근 단 + 중계소까지 길 + 빈 곳의 연못. AgentActor 가 쓰는 얕은 구역 모양 객체를 돌려준다
    *  spokes: 길이 끝나는 월드 [x, z](중계소 가장자리), ponds: [[x, z, r]] */
-  addHQ(meta, R, spokes, ponds) {
+  addHQ(meta, R, spokes, ponds, baked = false) {
     const g = new THREE.Group();
     const full = new THREE.Group(), lod = new THREE.Group();
     g.add(full, lod);
     const stone = bakedMat(null, '#b9b4a8'), road = bakedMat(null, '#a9a294'), rim = bakedMat(null, '#8d877b');
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R + 0.6, 0.5, 56).translate(0, 0.25, 0), stone));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(R + 0.3, 0.22, 8, 72).rotateX(Math.PI / 2).translate(0, 0.5, 0), rim));
+    if (!baked) { // 통째로 구운 마을이면 본부 단은 이미 구워져 있다
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R + 0.6, 0.5, 56).translate(0, 0.25, 0), stone));
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(R + 0.3, 0.22, 8, 72).rotateX(Math.PI / 2).translate(0, 0.5, 0), rim));
+    }
     const segs = [];
     for (const [x, z] of spokes) {
       const len = Math.hypot(x, z) - R, a = Math.atan2(x, z);
@@ -319,7 +321,7 @@ export class World {
         const dens = clamp(0.3 + (noise2(x / 45, z / 45) - 0.3) * 1.8) * 0.85;
         if (keep > dens) continue;
         if (ds.some((o) => Math.abs(x - o.x) < o.W && Math.abs(z - o.z) < o.D)) continue;
-        if (this.hq && this.hq.blocked(x, z)) continue; // kdong: 본부·길·연못 자리는 비운다
+        if (this.townHalf ? Math.abs(x) < this.townHalf && Math.abs(z) < this.townHalf : this.hq && this.hq.blocked(x, z)) continue; // kdong: 마을 안은 구운 나무
         const idx = pick < 0.08 ? 7 : pick > 0.9 ? 6 : Math.floor(pick * 6.6) % 6;
         const im = this.trees[idx];
         if (!im || im.count >= 3000 || nb >= 8000) continue;
@@ -441,7 +443,7 @@ export class World {
       const o = d.group.position;
       d.group.visible = this.frustum.intersectsBox(this.box.setFromCenterAndSize(new THREE.Vector3(o.x, 3, o.z), new THREE.Vector3(d.ext[0] * 2, 12, d.ext[1] * 2)));
       if (!d.group.visible) continue;
-      const far = camera.position.distanceTo(o) > LOD_DIST;
+      const far = !d.wing && camera.position.distanceTo(o) > LOD_DIST;
       d.full.visible = !far;
       d.lod.visible = far;
       if (!far) d.update?.(dt, t);
@@ -719,4 +721,97 @@ export class District {
       }
     }
   }
+}
+
+// ================= kdong: 마을 전체를 한 덩어리로 구운 배치(town.json 의 town) =================
+// 구운 판·바닥·나무·가로등은 한 번만 깔고, 구역(wing)마다 작업장·컨베이어 경로·중계소 이름표만 붙인다.
+export function addTownStatic(world) {
+  const K = T.town, W = K.tw;
+  const geo = new THREE.PlaneGeometry(W, W).rotateX(-Math.PI / 2);
+  geo.setAttribute('uv1', geo.attributes.uv.clone());
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo, groundMat(0, 0, W, W, TEX.shadow)));
+  g.add(MODELS.district.clone());
+  const dome = MODELS.dome_glass.clone();
+  dome.material = world.glass;
+  dome.renderOrder = 2;
+  g.add(dome);
+  g.add(forest(K.trees));
+  for (const [lx, ly, lz] of K.lamps) {
+    const s = new THREE.Sprite(world.glowMat);
+    s.position.set(lx, ly - 0.05, lz); s.scale.setScalar(1.6);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), world.poolMat);
+    pool.position.set(lx, 0.06, lz);
+    g.add(s, pool);
+  }
+  world.scene.add(g);
+  world.townHalf = W / 2; // 바깥 숲은 이 사각형 밖에만
+  world.forestKey = '';
+}
+
+/** 구역 하나: District 의 메서드(setFactory·update 등)를 그대로 쓰는 얕은 객체 */
+export function makeWing(world, agent, meta) {
+  const K = T.town.wings[agent];
+  const d = Object.create(District.prototype);
+  Object.assign(d, { world, agent, accent: meta.color, group: new THREE.Group(), full: new THREE.Group(), lod: new THREE.Group(),
+    bench: [], pallet: [], shipped: 0, activeSlots: new Set(), ext: [T.town.tw / 2, T.town.tw / 2], wing: true });
+  d.group.add(d.full, d.lod);
+  d.lod.visible = false;
+  const n = K.slots.length;
+  d.slots = new Array(n).fill(null);
+  d.slotUsed = new Array(n).fill(0);
+  d.factories = K.factories.map(([fx, fz], i) => {
+    const v = i % 3, info = T.factories[v];
+    const g = new THREE.Group();
+    g.position.set(fx, 0, fz);
+    g.rotation.y = K.rot;
+    const roof = MODELS[`roof${v}`].clone();
+    roof.material = bakedMat(roof.material.map, '#9aa1a8');
+    const win = MODELS[`win${v}`].clone();
+    win.material = world.winOff;
+    g.add(MODELS[`factory${v}`].clone(), roof, win);
+    const lampMat = new THREE.MeshBasicMaterial({ color: '#9aa0a6', toneMapped: false });
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), lampMat);
+    beacon.position.set(...info.beacon);
+    beacon.visible = false;
+    const smokeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false });
+    const puffs = [0, 1, 2, 3].map((k) => {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), smokeMat.clone());
+      p.userData.phase = k / 4; p.visible = false; g.add(p); return p;
+    });
+    g.add(beacon, hitbox(new THREE.BoxGeometry(5, 4.5, 4.6).translate(0.6, 2.25, 0), { kind: 'factory', agent, slot: i }));
+    g.userData.pick = { kind: 'factory', agent, slot: i };
+    world.pickables.push(g);
+    const { el, obj } = label('pill factory-pill empty', '<i></i><b>빈 작업장</b><em></em>');
+    el.dataset.slot = i; el.dataset.agent = agent;
+    obj.position.set(0.5, 5.6, 0);
+    g.add(obj);
+    d.full.add(g);
+    return { group: g, roof, roofColor: T.roofColors[(i * 2 + Object.keys(T.town.wings).indexOf(agent)) % T.roofColors.length], win, beacon, lampMat, puffs, chimneyTop: v3(info.chimney), el, info: null, status: 'idle' };
+  });
+  const curve = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(v3), false, 'centripetal'); return { curve: c, len: c.getLength() }; };
+  d.belts1 = K.belts1.map((b, i) => ({ ...curve(b.pts), angle: b.angle, key: `f${i}` }));
+  d.belt2 = { ...curve(K.belt2.pts), angle: K.belt2.angle, key: 'out' };
+  const [hx, hz] = K.hub, hr = T.hub.r;
+  const hub = new THREE.Group();
+  hub.position.set(hx, 0, hz);
+  hub.add(hitbox(new THREE.CylinderGeometry(hr + 0.4, hr + 0.4, 4).translate(0, 2, 0), { kind: 'hub', agent }));
+  hub.userData.pick = { kind: 'hub', agent };
+  world.pickables.push(hub);
+  d.full.add(hub);
+  const h = label('pill hub-pill', '<b></b><span>가동 0건</span>');
+  h.el.querySelector('b').textContent = `${meta.name} 중계소`;
+  h.obj.position.set(hx, T.beltY + hr * 0.75 + 1.6, hz);
+  d.full.add(h.obj);
+  d.hubEl = h.el;
+  const P = K.plaza;
+  d.plaza = { center: v3(P.center), dir: v3(P.dir), perp: v3(P.perp), bench: v3(P.bench), benchTop: P.benchTop, pallet: v3(P.pallet), palletTop: P.palletTop, reject: v3(P.reject), agentPos: v3(P.agentPos) };
+  d.plaza.beltEnd = d.belt2.curve.getPointAt(1);
+  const lod = label('pill lod-pill', '<i></i><b></b><span></span>');
+  lod.el.querySelector('b').textContent = meta.name;
+  d.lod.add(lod.obj);
+  d.lodEl = lod.el;
+  world.districts[agent] = d;
+  world.scene.add(d.group);
+  return d;
 }
