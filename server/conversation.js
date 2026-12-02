@@ -22,7 +22,7 @@ export function publicMessages(agent, rec) {
     if (p.type === 'item_completed' && p.item?.type === 'UserMessage') return [{ role: 'user', text: textOf(p.item.content), ts, source: 'event', sourceId: p.item.id }];
     return [];
   }
-  if (agent === 'claude') {
+  if (agent !== 'codex') { // kdong: 구역 id 가 agent 라 codex 외엔 전부 Claude 로그
     if (!['user', 'assistant'].includes(rec.type) || rec.isMeta || rec.isCompactSummary || rec.isSidechain || rec.message?.role === 'system' || rec.message?.role === 'developer') return [];
     return [{ role: rec.type, text: textOf(rec.message?.content), ts, source: 'claude', sourceId: rec.uuid }];
   }
@@ -78,7 +78,7 @@ export class ConversationReader {
   constructor({ maxFiles = 6, ...bufferOptions } = {}) { this.entries = new Map(); this.maxFiles = maxFiles; this.bufferOptions = bufferOptions; }
 
   async read(session, options = {}) {
-    if (!session.file || !['codex', 'claude'].includes(session.agent)) return session.messages?.page(options) || { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '현재 세션에 읽을 대화 본문이 없으며 도구 타임라인은 채팅 기록으로 취급하지 않음.' };
+    if (!session.file || false) return session.messages?.page(options) || { available: false, messages: [], hasMore: false, latestInstruction: null, notice: '현재 세션에 읽을 대화 본문이 없으며 도구 타임라인은 채팅 기록으로 취급하지 않음.' };
     const file = session.file;
     let entry = this.entries.get(file);
     if (!entry) {

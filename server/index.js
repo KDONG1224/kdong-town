@@ -1,3 +1,4 @@
+import { GROUPS } from './groups.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +32,8 @@ const conversations = new ConversationReader();
 const tailer = new Tailer();
 // 일志适配器：매개都实现 poll()，新增월种 agent 일志就在这里加월개
 const sources = [new ClaudeSource(store, tailer)]; // kdong: Codex 안 씀
-store.agent('claude', { name: 'Claude Code', color: '#e07a5f', log: true });
+// kdong: 구역 = agent. 본부 + 4구역
+for (const [id, g] of Object.entries(GROUPS)) store.agent(id, { name: g.name, color: g.color, log: true });
 loadManualAgents(store); // 사용자手动추가过的 agent
 
 const t0 = Date.now();

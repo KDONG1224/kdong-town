@@ -424,3 +424,6 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
   .replay-content { flex-wrap: wrap; gap: 6px; }
   .replay .bar { width: 100px; }
 }
+
+/* kdong: 미니맵 안 씀 */
+.minimap { display: none !important; }

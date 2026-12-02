@@ -9,7 +9,7 @@ import { rng, clamp, hash } from './util.js';
 
 const col = (c) => new THREE.Color(c);
 const mix = (a, b, t) => a + (b - a) * t;
-const LOD_DIST = 170; // 相机离街区超过这개距离只留街区이름표，树和小部건不画
+const LOD_DIST = 480; // kdong: 4구역 전경에서도 건물이 보이게 (원래 170) // 相机离街区超过这개距离只留街区이름표，树和小部건不画
 const GROUND = 3000; // 无限大地：월张跟着镜头走的大平面，边缘藏在안개里
 const MACRO = 160; // 大尺度明暗变化的周期（米），盖住草地贴图的重复感；大地按它的整数倍挪动，图案不会跟着动
 const CHUNK = 24; // 森林按块生成，同월块매회长出同样的树
@@ -185,12 +185,40 @@ export class World {
   }
 
   /** 新켜기월개街区；pos 是街区中心在画布上的 [x, z] */
-  addDistrict(agent, meta, pos) {
-    const d = new District(this, agent, meta, pos);
+  addDistrict(agent, meta, pos, rot = 0) {
+    const d = new District(this, agent, meta, pos, rot);
     this.districts[agent] = d;
     this.scene.add(d.group);
     this.forestKey = '';
     return d;
+  }
+
+  /** kdong: 가운데 원식이 본부. 둥근 단 + 4방향 길. 구역과 같은 모양의 얕은 객체를 돌려준다(AgentActor 가 씀) */
+  addHQ(meta, roads) {
+    const g = new THREE.Group();
+    const full = new THREE.Group(), lod = new THREE.Group();
+    g.add(full, lod);
+    const stone = bakedMat(null, '#b9b4a8'), road = bakedMat(null, '#a9a294'), rim = bakedMat(null, '#8d877b');
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(10, 10.6, 0.5, 48).translate(0, 0.25, 0), stone);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(10.3, 0.22, 8, 64).rotateX(Math.PI / 2).translate(0, 0.5, 0), rim);
+    g.add(base, ring);
+    for (const [x, z] of roads) {
+      const len = Math.hypot(x, z) - 10, a = Math.atan2(x, z);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, len).translate(0, 0.06, 10 + len / 2), road);
+      r.rotation.y = a;
+      g.add(r);
+    }
+    const hit = hitbox(new THREE.CylinderGeometry(10, 10, 1).translate(0, 0.5, 0), { kind: 'agent', agent: 'hq' });
+    g.add(hit);
+    this.pickables.push(hit);
+    const { el, obj } = label('pill hub-pill hq-pill', `<b>${meta.name}</b><span>지휘</span>`);
+    obj.position.set(0, 7.5, 0);
+    full.add(obj);
+    this.scene.add(g);
+    this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, clear: 31, el,
+      plaza: { agentPos: new THREE.Vector3(0, 0.5, 0), center: new THREE.Vector3(0, 0.5, 0) } };
+    this.forestKey = '';
+    return this.hq;
   }
 
   removeDistrict(agent) {
@@ -241,7 +269,7 @@ export class World {
     align(this.groundMat.map, gx, gz, GROUND, GROUND, T.grassTile);
     align(this.groundMat.aoMap, gx, gz, GROUND, GROUND, MACRO);
     const W = T.island.hw + 1.5, D = T.island.hd + 1.5;
-    const ds = Object.values(this.districts).map((d) => d.group.position);
+    const ds = Object.values(this.districts).map((d) => ({ x: d.group.position.x, z: d.group.position.z, W: d.ext[0] + 1.5, D: d.ext[1] + 1.5 }));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const im of this.trees) im.count = 0;
     let nb = 0;
@@ -259,7 +287,8 @@ export class World {
         // 林子有疏有密：大部분地方是稀疏的树，起伏最低的地方才是林间空地
         const dens = clamp(0.3 + (noise2(x / 45, z / 45) - 0.3) * 1.8) * 0.85;
         if (keep > dens) continue;
-        if (ds.some((o) => Math.abs(x - o.x) < W && Math.abs(z - o.z) < D)) continue;
+        if (ds.some((o) => Math.abs(x - o.x) < o.W && Math.abs(z - o.z) < o.D)) continue;
+        if (this.hq && Math.hypot(x, z) < this.hq.clear) continue; // kdong: 본부 주변은 비운다
         const idx = pick < 0.08 ? 7 : pick > 0.9 ? 6 : Math.floor(pick * 6.6) % 6;
         const im = this.trees[idx];
         if (!im || im.count >= 3000 || nb >= 8000) continue;
@@ -375,12 +404,11 @@ export class World {
     this.applyEnv(dt);
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const size = new THREE.Vector3(ISLAND.hw * 2, 12, ISLAND.hd * 2);
     let near = null, best = Infinity;
     this.updateForest(target);
     for (const d of Object.values(this.districts)) {
       const o = d.group.position;
-      d.group.visible = this.frustum.intersectsBox(this.box.setFromCenterAndSize(new THREE.Vector3(o.x, 3, o.z), size));
+      d.group.visible = this.frustum.intersectsBox(this.box.setFromCenterAndSize(new THREE.Vector3(o.x, 3, o.z), new THREE.Vector3(d.ext[0] * 2, 12, d.ext[1] * 2)));
       if (!d.group.visible) continue;
       const far = camera.position.distanceTo(o) > LOD_DIST;
       d.full.visible = !far;
@@ -425,12 +453,15 @@ export class World {
 }
 
 export class District {
-  constructor(world, agent, meta, [x, z]) {
+  constructor(world, agent, meta, [x, z], rot = 0) {
     this.world = world;
+    // kdong: 4방향 배치용 회전(90° 단위). ext = 월드 기준 반폭·반깊이
+    this.ext = Math.round(rot / (Math.PI / 2)) % 2 ? [T.island.hd, T.island.hw] : [T.island.hw, T.island.hd];
     this.agent = agent;
     this.accent = meta.color;
     this.group = new THREE.Group();
     this.group.position.set(x, 0, z);
+    this.group.rotation.y = rot;
     this.full = new THREE.Group(); // 近看才画：树、信标、烟、이름표、소포和角色
     this.lod = new THREE.Group(); // 远看：只留街区이름표
     this.group.add(this.full, this.lod);
@@ -566,6 +597,13 @@ export class District {
     f.lampMat.color.set(info?.statusColor || '#9aa0a6');
     f.beacon.visible = !!info;
     f.status = info?.status || 'idle';
+  }
+
+  /** kdong: 안 쓰는 작업장 자리는 건물·이름표를 숨긴다 */
+  hideSlot(i) {
+    const f = this.factories[i];
+    f.group.visible = false;
+    f.el.style.display = 'none';
   }
 
   setBeltSpeed() {} // 带面是烘焙的，不滚动；运动感由소포体现

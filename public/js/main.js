@@ -14,6 +14,7 @@ import { alerts, AlertCooldown, completedTurn } from './alerts.js';
 import { stateInfo } from './task.js';
 import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
+import { GROUPS, BOT_NAME } from './groups.js';
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
 
 const prefs = loadPrefs();
@@ -50,10 +51,21 @@ const controls = new MapControls(camera, renderer.domElement);
 controls.target.set(...CAMERA_HOME.target);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.maxPolarAngle = 1.25;
-controls.minDistance = 25;
-controls.maxDistance = 600;
+controls.maxPolarAngle = 1.1; // kdong: 너무 눕혀 보지 않게
+controls.minDistance = 30;
+// kdong: 확대·이동 범위 제한. 좁은(세로) 화면은 더 멀리까지 허용
+const narrow = () => Math.max(1, 1.6 / camera.aspect) ** 0.7;
+const fitMax = () => (controls.maxDistance = 330 * narrow());
+fitMax();
+const PAN_LIMIT = { x: 100, z: 100 };
+controls.addEventListener('change', () => {
+  const t = controls.target;
+  const d = new THREE.Vector3(clamp(t.x, -PAN_LIMIT.x, PAN_LIMIT.x) - t.x, 0, clamp(t.z, -PAN_LIMIT.z, PAN_LIMIT.z) - t.z);
+  if (d.lengthSq()) { t.add(d); camera.position.add(d); }
+});
 controls.zoomToCursor = true;
+// kdong: 좌클릭 드래그 = 회전, 우클릭 드래그 = 이동 (클릭 선택은 그대로)
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.update();
 
 // ---------- 场景 ----------
@@ -74,7 +86,11 @@ const overlaps = ([x, z], except) => Object.values(world.districts).some((d) => 
 const RING = [];
 for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) RING.push([i * (DISTRICT.w + GAP), j * (DISTRICT.d + GAP)]);
 RING.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+// kdong: 4구역은 본부 기준 고정 자리. 광장(로컬 +x)이 본부를 보게 돌린다
+const HQ_GAP = 66;
+const DIRS = { n: [[0, -HQ_GAP], -Math.PI / 2], s: [[0, HQ_GAP], Math.PI / 2], e: [[HQ_GAP, 0], Math.PI], w: [[-HQ_GAP, 0], 0] };
 function placeDistrict(agent) {
+  if (GROUPS[agent]?.dir) return DIRS[GROUPS[agent].dir][0];
   if (demoMode && agent === 'demo') return [0, 0];
   const others = Object.entries(spots).filter(([a]) => a !== agent && !world.districts[a]).map(([, p]) => p);
   const free = (c) => !overlaps(c) && !others.some(([x, z]) => Math.abs(x - c[0]) < DISTRICT.w + 6 && Math.abs(z - c[1]) < DISTRICT.d + 6);
@@ -83,9 +99,17 @@ function placeDistrict(agent) {
   return spots[agent];
 }
 function ensureAgent(id) {
-  if (world.districts[id]) return;
+  if (world.districts[id] || actors[id]) return;
   if (!AGENT[id]) setAgents([{ id }]);
-  world.addDistrict(id, AGENT[id], placeDistrict(id));
+  if (id === 'hq') { // kdong: 본부는 구역이 아니라 가운데 단 하나
+    const roads = Object.values(GROUPS).filter((g) => g.dir).map((g) => DIRS[g.dir][0].map((v) => v * (HQ_GAP - 16 - 6.5) / HQ_GAP));
+    const hq = world.addHQ(AGENT.hq, roads);
+    actors.hq = new AgentActor(world, 'hq', hq);
+    actors.hq.root.scale.setScalar(2);
+    actors.hq.onClick = (agent) => inspector.openAgent(agent);
+    return;
+  }
+  world.addDistrict(id, AGENT[id], placeDistrict(id), GROUPS[id]?.dir ? DIRS[GROUPS[id].dir][1] : 0);
   actors[id] = new AgentActor(world, id);
   actors[id].onClick = (agent) => inspector.openAgent(agent);
   actors[id].nameEl.tabIndex = 0;
@@ -95,7 +119,7 @@ function ensureAgent(id) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspector.openAgent(id); }
   });
 }
-const toWorld = (v, D) => new THREE.Vector3().copy(v).add(D.group.position);
+const toWorld = (v, D) => { D.group.updateMatrixWorld(true); return D.group.localToWorld(v.clone()); }; // kdong: 회전 반영
 const factoryPos = (D, i) => D.factories[i].group.getWorldPosition(new THREE.Vector3());
 
 // 按左右패널留出的空间取景，不수정变相机控制和场景坐标。
@@ -108,6 +132,7 @@ function frame() {
 
 // ---------- HUD ----------
 let snap = null;
+let didHome = false;
 let replay = null;
 let tour = null;
 let tween = null;
@@ -209,6 +234,7 @@ function onState(s) {
   }
   for (const a of s.agents || []) ensureAgent(a.id);
   for (const x of s.sessions) ensureAgent(x.agent);
+  if (!didHome && Object.keys(world.districts).length) { didHome = true; home(true); } // kdong: 처음 열면 전경
   hud.setState(s);
   hud.setClock(s.now);
 
@@ -220,6 +246,29 @@ function onState(s) {
       if (x.agent !== a || (x.status === 'sleep' && !prefs.showSleep)) continue;
       const g = byProject.get(x.project) || byProject.set(x.project, []).get(x.project);
       g.push(x);
+    }
+    // kdong: 우리 구역은 봇마다 고정 작업장. 세션이 없어도 '잠듦' 건물로 남는다
+    const fixed = GROUPS[a]?.dir && GROUPS[a].bots;
+    if (fixed) {
+      const pick = { 2: [2, 4], 3: [1, 3, 5], 4: [0, 2, 4, 6] }[fixed.length] || fixed.map((_, i) => i);
+      D.activeSlots.clear();
+      for (let i = 0; i < D.slots.length; i++) {
+        const k = pick.indexOf(i), proj = fixed[k];
+        if (k < 0) { D.slots[i] = null; D.hideSlot(i); continue; }
+        D.slots[i] = proj;
+        const list = byProject.get(proj) || [];
+        const st = list.reduce((m, x) => (RANK[x.status] < RANK[m] ? x.status : m), 'sleep');
+        const active = list.some((x) => ['working', 'waiting', 'stalled'].includes(x.status));
+        if (active) D.activeSlots.add(i);
+        D.setFactory(i, { name: BOT_NAME[proj] || proj, count: list.length, status: st, statusColor: STATUS[st].color, active, title: `${BOT_NAME[proj] || proj} · ${STATUS[st].text}` });
+        D.factories[i].el.tabIndex = 0;
+        D.factories[i].el.setAttribute('role', 'button');
+      }
+      const list = s.sessions.filter((x) => x.agent === a);
+      actors[a].setSessions(list);
+      if (list.some((x) => ['working', 'waiting', 'stalled'].includes(x.status))) parcels.activeAgents.add(a);
+      D.setLod(STATUS[actors[a].state].color, actors[a].summary);
+      continue;
     }
     const top = [...byProject.entries()]
       .map(([p, list]) => [p, list, Math.max(...list.map((x) => x.lastActivity)), Math.min(...list.map((x) => RANK[x.status]))])
@@ -257,6 +306,11 @@ function onState(s) {
     actors[a].setSessions(list);
     if (list.some((x) => ['working', 'waiting', 'stalled'].includes(x.status))) parcels.activeAgents.add(a);
     D.setLod(STATUS[actors[a].state].color, actors[a].summary);
+  }
+  if (actors.hq) { // kdong: 본부 상태
+    const hl = s.sessions.filter((x) => x.agent === 'hq');
+    actors.hq.setSessions(hl);
+    world.hq.el.querySelector('span').textContent = STATUS[actors.hq.state]?.text || '지휘';
   }
   if (!replay) parcels.reconcile(s.sessions);
   alerts.badge(s.sessions.filter((x) => x.status === 'waiting' && !x.guess).length);
@@ -390,7 +444,7 @@ function zoom(f) {
   tweenTo(controls.target.clone().add(off), controls.target.clone(), 0.5);
 }
 // 全景：把所有街区框进画面
-function home() {
+function home(instant = false) {
   const ps = Object.values(world.districts).map((d) => d.group.position);
   if (!ps.length) ps.push(new THREE.Vector3());
   const box = new THREE.Box3().setFromPoints(ps);
@@ -398,8 +452,9 @@ function home() {
   const span = Math.max(box.max.x - box.min.x + DISTRICT.w, (box.max.z - box.min.z + DISTRICT.d) * 1.4);
   const off = new THREE.Vector3(...CAMERA_HOME.pos).sub(new THREE.Vector3(...CAMERA_HOME.target));
   // kdong: 세로·좁은 화면이면 더 멀리서 잡아 마을이 잘리지 않게
-  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w) * Math.max(1, 1.6 / camera.aspect)));
+  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w) * narrow()));
   const tgt = c.add(new THREE.Vector3(...CAMERA_HOME.target));
+  if (instant) { camera.position.copy(tgt.clone().add(off)); controls.target.copy(tgt); controls.update(); kick(); return; }
   tweenTo(tgt.clone().add(off), tgt);
 }
 
@@ -656,6 +711,7 @@ function groundAt(x, y) {
   return ray.ray.intersectPlane(floor, new THREE.Vector3());
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  return; // kdong: 구역 위치 고정(끌어 옮기기 끔)
   if (!e.shiftKey || e.button !== 0) return;
   const D = world.districts[pick(e.clientX, e.clientY)?.agent];
   const hit = D && groundAt(e.clientX, e.clientY);
@@ -704,6 +760,7 @@ renderer.domElement.addEventListener('pointerleave', () => hud.tip(null));
 // ---------- 主循环 ----------
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+  fitMax();
   frame();
   renderer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
@@ -839,4 +896,3 @@ kick();
 switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
 
 // kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
-if (camera.aspect < 1.6) setTimeout(() => { if (!tour) home(); }, 1500);

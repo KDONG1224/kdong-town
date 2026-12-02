@@ -13,7 +13,8 @@ function label(cls, html) {
   return { el, obj: new CSS2DObject(el) };
 }
 
-const kindOf = (agent) => (agent === 'claude' || agent === 'codex' ? agent : 'bot');
+// kdong: 본부(hq)는 Claude 꽃게, 구역 반장은 구역색 로봇
+const kindOf = (agent) => (agent === 'hq' || agent === 'claude' ? 'claude' : agent === 'codex' ? 'codex' : 'bot');
 const TINTED = ['body', 'head', 'armL', 'armR']; // 机器人的外壳是浅灰的，按主题色上色；面罩、眼睛、일线保持원래色
 const partsOf = (kind) => Object.keys(MODELS).filter((k) => k.startsWith(`agent-${kind}_`)).map((k) => [k.slice(kind.length + 7), MODELS[k]]);
 
@@ -40,10 +41,10 @@ function mini(agent, color) {
 }
 
 export class AgentActor {
-  constructor(world, agent) {
+  constructor(world, agent, district = world.districts[agent]) {
     this.agent = agent;
     this.world = world;
-    this.district = world.districts[agent];
+    this.district = district;
     const info = this.district.plaza;
     this.info = info;
     this.accent = AGENT[agent].color;
@@ -161,7 +162,9 @@ export class AgentActor {
     const P = this.parts, st = this.state;
     // 朝向镜头（모델正面是 +z）
     const o = this.district.group.position;
-    const want = Math.atan2(camera.position.x - o.x - this.root.position.x, camera.position.z - o.z - this.root.position.z);
+    // kdong: 구역이 돌아가 있으면 그만큼 빼서 카메라를 본다
+    const lp = this.root.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.district.group.rotation.y);
+    const want = Math.atan2(camera.position.x - o.x - lp.x, camera.position.z - o.z - lp.z) - this.district.group.rotation.y;
     let d = want - this.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.face += d * Math.min(1, dt * 3);

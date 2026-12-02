@@ -1,3 +1,4 @@
+import { groupOfProject } from './groups.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -65,7 +66,9 @@ export class ClaudeSource {
     const sid = ctx.sid;
     const ts = rec.timestamp ? Date.parse(rec.timestamp) : ctx.lastTs || Date.now();
     if (rec.timestamp) ctx.lastTs = ts;
-    const base = { sid, agent: 'claude', ts, cwd: rec.cwd };
+    // kdong: 프로젝트 폴더로 구역(agent)을 정한다
+    ctx.group ||= groupOfProject((String(ctx.file).match(/-home-ubuntu-projects-([^/]+)/) || [])[1]);
+    const base = { sid, agent: ctx.group, ts, cwd: rec.cwd };
     const sub = ctx.sub;
 
     switch (rec.type) {
@@ -73,7 +76,7 @@ export class ClaudeSource {
         if (!sub && rec.customTitle) store.apply({ ...base, kind: 'meta', title: rec.customTitle });
         return;
       case 'summary':
-        if (!sub && rec.summary && !store.session(sid, 'claude').title) store.apply({ ...base, kind: 'meta', title: rec.summary });
+        if (!sub && rec.summary && !store.session(sid, base.agent).title) store.apply({ ...base, kind: 'meta', title: rec.summary });
         return;
       case 'permission-mode':
         if (!sub) store.apply({ ...base, kind: 'meta', permissionMode: rec.permissionMode });
@@ -137,7 +140,7 @@ export class ClaudeSource {
       store.apply({ ...base, kind: 'toolStart', toolId: b.id, tool: b.name, cat: toolCategory(b.name), label: toolLabel(b.name, b.input), sub: ctx.sub });
     }
     if (msg.stop_reason === 'end_turn' && !ctx.sub) {
-      const s = store.session(base.sid, 'claude');
+      const s = store.session(base.sid, base.agent);
       if (![...s.pending.values()].some((p) => !p.sub)) store.apply({ ...base, kind: 'turnEnd', reason: 'done' });
     }
     if (rec.isApiErrorMessage || rec.error) store.apply({ ...base, kind: 'error', text: flatten(msg.content) || 'API 오류' });
