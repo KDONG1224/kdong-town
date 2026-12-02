@@ -9,6 +9,7 @@ from mathutils import Vector, Matrix
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = os.path.abspath(next((a for a in ARGS if not a.startswith('--')), 'public/assets'))
 QUICK = '--quick' in ARGS
+MEDIUM = '--medium' in ARGS
 os.makedirs(OUT, exist_ok=True)
 
 # ---------- 布局（网页从 town.json 读同一份） ----------
@@ -523,6 +524,7 @@ def bake_image(sc, ob, m, name, size, samples, fade=None):
     """把物体（材质 m）烘到一张图，存成 webp 文件；返回图里的像素（sRGB 0~1）。
     fade=(横向比例, 纵向比例, 目标值)：图的四边按比例宽度渐变到目标值"""
     if QUICK: size, samples = max(128, size // 4), max(8, samples // 8)
+    elif MEDIUM: size, samples = max(256, size // 2), max(16, samples // 4)  # kdong: 미니PC CPU 로 40분 안팎
     img = bpy.data.images.new(name, size, size, alpha=False)
     n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; m.node_tree.nodes.active = n
     sc.cycles.samples = samples
@@ -1089,6 +1091,7 @@ def unwrap(ob, margin=0.002):
 def bake(sc, ob, name, size, samples):
     """把物体在当前场景里看到的光照、颜色烘进一张图，然后换成只引用这张图的材质"""
     if QUICK: size, samples = max(128, size // 4), max(8, samples // 8)
+    elif MEDIUM: size, samples = max(256, size // 2), max(16, samples // 4)  # kdong: 미니PC CPU 로 40분 안팎
     img = bpy.data.images.new(name, size, size, alpha=False)
     obs = ob if isinstance(ob, list) else [ob]
     added = []
