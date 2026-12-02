@@ -238,8 +238,7 @@ export class World {
     this.pickables.push(hit);
     const { el, obj } = label('pill hub-pill hq-pill', '<b></b><span>지휘</span>');
     el.querySelector('b').textContent = meta.name;
-    obj.position.set(0, 7.5, 0);
-    full.add(obj);
+    void obj; // kdong: 이름표는 꽃게(AgentActor) 것 하나만 쓴다. 겹치지 않게 본부 쪽은 붙이지 않음
     this.scene.add(g);
     const near = (x, z, ax, az) => { // 원점→(ax,az) 선분까지 거리
       const t = Math.max(0, Math.min(1, (x * ax + z * az) / (ax * ax + az * az)));
