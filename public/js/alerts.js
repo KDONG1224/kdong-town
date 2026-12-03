@@ -31,7 +31,7 @@ export const alerts = {
     // 推测等待只显示轻提示，不响铃或发送系统알림。
     if (!(kind === 'wait' && guess)) {
       this.play(kind === 'stalled' ? 'wait' : kind);
-      this.push(title, body, `${kind}:${sid}`, sid, (id) => open(id, message.target));
+      this.push(title, body, message.at ? `${kind}:${sid}:${message.at}` : `${kind}:${sid}`, sid, (id) => open(id, message.target));
     }
     return true;
   },

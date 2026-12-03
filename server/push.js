@@ -26,12 +26,12 @@ export function subscribe(sub) {
   return { status: 200, ok: true, count: subs.length };
 }
 
-// tag 는 페이지 안 알림(alerts.js 의 `${kind}:${sid}`)과 맞춰서, 둘 다 떠도 OS 가 하나로 합치게 한다
+// tag 는 알림마다 다르게(같은 tag 면 아이폰이 소리·배너 없이 조용히 바꿔 끼워서 '안 온' 것처럼 보였다). 페이지 알림과는 같은 값이라 둘이 겹치면 하나로
 async function send(title, body, project, tag) {
   const payload = JSON.stringify({ title, body, url: project ? `/?bot=${encodeURIComponent(project)}` : '/', tag: tag || project || 'town' });
   for (const s of [...subs]) {
-    try { await webpush.sendNotification(s, payload, { TTL: 3600 }); }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { subs = subs.filter((x) => x !== s); save(); } } // 만료된 구독 정리
+    try { const r = await webpush.sendNotification(s, payload, { TTL: 3600, urgency: 'high' }); console.log('[push]', new Date().toISOString(), title, r.statusCode); }
+    catch (e) { console.log('[push 실패]', new Date().toISOString(), title, e.statusCode, String(e.body || e.message).slice(0, 120)); if (e.statusCode === 404 || e.statusCode === 410) { subs = subs.filter((x) => x !== s); save(); } } // 만료된 구독 정리
   }
 }
 
@@ -50,12 +50,12 @@ export function watchPush(store, conversations) {
     const name = BOT_NAME[ev.project];
     if (!s || !name) return;
     const prompt = String(s.turn?.prompt || '');
-    if (ev.reason !== 'done' && ev.reason !== 'interrupted') return send(`${name} · 비정상 종료`, clip(prompt.replace(/^\[KDONG Town 지시\]\s*/, ''), 80) || '확인이 필요해요', ev.project, `error:${ev.sid}`);
-    if (ev.reason !== 'done' || !prompt.startsWith('[KDONG Town 지시]')) return;
+    if (ev.reason !== 'done' && ev.reason !== 'interrupted') return send(`${name} · 비정상 종료`, clip(prompt.replace(/^\[KDONG Town 지시\]\s*/, ''), 80) || '확인이 필요해요', ev.project, `error:${ev.sid}:${ev.ts}`);
+    if (ev.reason !== 'done' || !prompt.slice(0, 100).includes('[KDONG Town 지시]')) { console.log('[push 건너뜀]', name, ev.reason, prompt.slice(0, 40)); return; }
     // 답 본문 첫머리를 같이 보여 준다
     let reply = '';
     try { const r = await conversations.read(s, { limit: 3 }); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant')?.text || ''; } catch {}
-    send(name, clip(plain(reply), 140) || clip(`시킨 일: ${prompt.replace(/^\[KDONG Town 지시\]\s*/, '')}`, 140), ev.project, `done:${ev.sid}`);
+    send(name, clip(plain(reply), 140) || clip(`시킨 일: ${prompt.replace(/^\[KDONG Town 지시\]\s*/, '')}`, 140), ev.project, `done:${ev.sid}:${ev.ts}`);
   });
   // 오래 멈춤(stalled)은 상태로만 알 수 있어 1분마다 본다. 같은 세션은 한 번만
   const told = new Set();
