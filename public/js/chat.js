@@ -61,9 +61,8 @@ export class Chat {
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
     el.hidden = true;
-    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
+    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="head-title"><b class="who-name">지휘</b><span class="state"></span></div><button class="btn" data-x aria-label="닫기">×</button></header>
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
-      <div class="chat-title"></div>
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
       <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
@@ -155,7 +154,14 @@ export class Chat {
     return this.sessions.filter((x) => x.project === p).reduce((m, x) => ((RANK[x.status] ?? 9) < (RANK[m] ?? 9) ? x.status : m), 'sleep');
   }
   latest(p) { return this.sessions.filter((x) => x.project === p).sort((a, b) => b.lastActivity - a.lastActivity)[0]; }
-  title() { const st = this.statusOf(this.project); this.el.querySelector('.chat-title').innerHTML = `<b>${esc(BOT_NAME[this.project])}</b><span style="color:${STATUS[st]?.color}">● ${STATUS[st]?.text || ''}</span>`; }
+  /** 헤더 = 지금 방의 봇 이름 + 상태 배지 */
+  title() {
+    const st = this.statusOf(this.project), c = STATUS[st]?.color || '#9aa0a6';
+    this.el.querySelector('.who-name').textContent = BOT_NAME[this.project] || this.project;
+    const b = this.el.querySelector('.head-title .state');
+    b.textContent = STATUS[st]?.text || '';
+    b.style.setProperty('--c', c);
+  }
 
   select(p) {
     this.project = p;

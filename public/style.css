@@ -588,3 +588,9 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .img-viewer .cnt { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; opacity: 0.8; }
 .chat-panel.nav-closed .chat-bots { display: none; }
 .chat-panel .burger:hover { background: rgba(60, 66, 80, 0.1); }
+/* kdong: 채팅 헤더 = 봇 이름 + 상태 배지(따로 있던 제목 줄 없앰) */
+.chat-panel .head-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-panel .head-title b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-panel .head-title .state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: #3c4250; background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 2px 8px 2px 7px; white-space: nowrap; }
+.chat-panel .head-title .state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c, #9aa0a6); }
+.chat-panel .head-title .state:empty { display: none; }
