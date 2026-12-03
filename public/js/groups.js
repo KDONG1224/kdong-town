@@ -10,7 +10,7 @@ export const GROUPS = {
 export const BOT_NAME = {
   'control-agent': '지휘', 'stock-agent': '주식', 'trading-agent': '매매', 'crypto-agent': '코인', 'lotto-agent': '로또',
   'housing-agent': '행복주택', 'auction-agent': '경매', 'asset-agent': '자산', 'wedding-agent': '결혼',
-  'recruit-agent': '채용', 'school-agent': '학교', 'blog-agent': '블로그', 'video-agent': '영상', 'misc-agent': 'misc',
+  'recruit-agent': '채용', 'school-agent': '학교', 'blog-agent': '블로그', 'video-agent': '영상', 'misc-agent': '잡담',
 };
 const OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, v]) => v.bots.map((b) => [b, g])));
 // ponytail: 표에 없는 프로젝트(서버 셸 등)는 콘텐츠·기타 구역 세션 목록에만 뜬다(건물 없음)
