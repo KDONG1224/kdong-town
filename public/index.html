@@ -27,7 +27,7 @@
       const box = document.getElementById('splash-anim');
       const a = lottie.loadAnimation({ container: box, renderer: 'svg', loop: false, autoplay: true, path: '/splash/splash.json' });
       a.addEventListener('DOMLoaded', () => { const i = box.querySelector('img'); if (i) i.remove(); });
-      a.addEventListener('complete', () => { a.loop = true; a.playSegments([30, 90], true); });
+      a.addEventListener('complete', () => { a.loop = true; a.playSegments([30, 120], true); });
     } catch (e) {}
   </script>
   <div id="push-ask" class="push-ask" hidden><span>폰으로 알림 받기</span><button type="button" class="btn primary" id="push-on">켜기</button><button type="button" class="btn" id="push-later" aria-label="나중에">나중에</button></div>
