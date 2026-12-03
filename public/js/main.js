@@ -231,8 +231,8 @@ function hideSplash() {
   if (splashDone) return; splashDone = true;
   const el = document.getElementById('splash');
   if (!el) return;
-  // 원식이 등장(약 0.8초)은 보이게 최소 1.4초는 띄운다
-  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); })), Math.max(0, 1400 - performance.now()));
+  // 원식이 등장·손 인사(약 1.6초)는 보이게 최소 1.8초는 띄운다
+  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); })), Math.max(0, 1800 - performance.now()));
 }
 setTimeout(hideSplash, 12000);
 function onState(s) {
