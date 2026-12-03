@@ -323,6 +323,7 @@ export class Hud {
     if (tab === 'detail') { this.loadDetail(); this.timers.tab = setInterval(() => this.loadDetail(), 3000); }
     if (tab === 'report') this.loadReport();
     if (tab === 'config') this.loadConfig();
+    if (tab === 'mcp') { this.loadMcp(); this.timers.tab = setInterval(() => this.loadMcp(), 15000); }
     if (tab === 'dispatch') { this.loadDispatch(); this.timers.tab = setInterval(() => this.loadJobs(), 3000); }
     if (tab === 'agents') this.loadAgents();
   }
@@ -346,6 +347,7 @@ export class Hud {
       : this.tab === 'report' ? this.reportHtml()
       : this.tab === 'schedule' ? this.scheduleHtml()
       : this.tab === 'config' ? this.configHtml()
+      : this.tab === 'mcp' ? this.mcpHtml()
       : this.tab === 'dispatch' ? this.dispatchHtml()
       : this.tab === 'agents' ? this.agentsHtml()
       : this.tab === 'events' ? this.eventsHtml(this.events) : '';
@@ -563,6 +565,24 @@ export class Hud {
       if (text !== c.text) { const r = await postJSON('/api/admin/file', { id: c.id, text, mtime: c.mtime }); c.text = text; c.mtime = r.mtime; }
       if (andRestart) { await postJSON('/api/admin/restart', { project: c.project }); msg('저장함 · 재시작 중(10초쯤)'); } else msg('저장함');
     } catch (e) { msg(`실패: ${e.message}`); }
+  }
+
+  // kdong: 봇마다 MCP 서버·플러그인 연결 상태
+  async loadMcp() {
+    try { this.mcp = await getJSON('/api/mcp', { showServerError: true }); } catch (e) { this.mcp = { error: e.message }; }
+    this.renderTab();
+  }
+  mcpHtml() {
+    const m = this.mcp;
+    const h = '<h3>연결</h3><div class="hint">봇마다 붙어 있는 MCP 서버와 플러그인. 초록 점 = 지금 떠 있음, 회색 = 설정만 있고 안 떠 있음, 파랑 = 원격(서버 밖) 연결.</div>';
+    if (!m) return h + '<div class="hint">불러오는 중…</div>';
+    if (m.error) return h + `<div class="hint">${esc(m.error)}</div>`;
+    const dot = (x) => (x.remote ? 'remote' : x.running ? 'on' : 'off');
+    const state = (x) => (x.disabled ? '꺼 둠' : x.remote ? '원격' : x.running ? '실행 중' : '안 떠 있음');
+    return h + m.map((b) => `<div class="mcp-bot${b.alive ? '' : ' dead'}"><div class="row"><b>${esc(b.name)}</b><span class="hint">${b.alive ? '' : '세션 꺼짐'}</span></div>
+      ${b.mcp.map((x) => `<div class="mcp-row"><i class="mcp-dot ${dot(x)}"></i><span>${esc(x.name)}</span><small>${state(x)}</small></div>`).join('')}
+      ${b.plugins.filter((x) => x.running).map((x) => `<div class="mcp-row"><i class="mcp-dot on"></i><span>${esc(x.name)}</span><small>플러그인 · 실행 중</small></div>`).join('')}
+      <div class="mcp-plugins">${b.plugins.filter((x) => !x.running).map((x) => `<span>${esc(x.name)}</span>`).join('')}</div></div>`).join('');
   }
 
   scheduleHtml() {

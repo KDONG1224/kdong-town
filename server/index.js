@@ -11,6 +11,7 @@ import { ClaudeSource } from './claude.js';
 import { applyHook, ingest, AGENT_ID } from './hooks.js';
 import { listSchedules } from './schedule.js';
 import { publicKey, subscribe, watchPush } from './push.js';
+import { mcpStatus } from './mcp.js';
 import { configFiles, readConfig, writeConfig, restartBot, scheduleDetail } from './admin.js';
 import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.js';
 import { getWeather } from './weather.js';
@@ -200,6 +201,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
     if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
+    if (p === '/api/mcp') return isOwner(req) ? json(res, await mcpStatus()) : json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403); // kdong: 봇별 연결
     if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);
     if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만
       if (!isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
