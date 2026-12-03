@@ -505,3 +505,8 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.bot .md .h { margin-top: 6px; }
 .msg.me .bub p { line-height: 1.55; }
 .chat-log { gap: 12px; }
+/* kdong: 말풍선 안 출처 태그 */
+.msg .src { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1; padding: 3px 7px; border-radius: 999px; margin-bottom: 4px; }
+.msg.me .src { align-self: flex-end; }
+.msg .src.dc { background: #5865f2; color: #fff; }
+.msg .src.town { background: #e07a5f; color: #fff; }
