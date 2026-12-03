@@ -111,7 +111,7 @@ export class Store {
         out = { kind: 'turnStart', prompt: clip(ev.prompt, 60) };
         break;
       case 'toolStart': {
-        s.pending.set(ev.toolId, { tool: ev.tool, cat: ev.cat, label: ev.label, ts, sub: !!ev.sub, turnKey: s.turn?.key });
+        s.pending.set(ev.toolId, { tool: ev.tool, cat: ev.cat, label: ev.label, detail: ev.detail, ts, sub: !!ev.sub, turnKey: s.turn?.key });
         s.softWait = null;
         if (!ev.sub && !s.turnActive) { s.turnActive = true; s.turnStartedAt = ts; }
         b.tools++; b.cats[ev.cat] = (b.cats[ev.cat] || 0) + 1;
@@ -135,7 +135,7 @@ export class Store {
           b.errors++;
           s.lastError = { tool, label: p?.label || tool, ts, text: clip(ev.errorText, 160) };
         }
-        out = { kind: 'toolEnd', tool, cat: p?.cat || 'other', label: p?.label || tool, isError: !!ev.isError, dur, sub: !!p?.sub, toolId: ev.toolId, errorText: ev.isError ? clip(ev.errorText, 120) : undefined };
+        out = { kind: 'toolEnd', tool, cat: p?.cat || 'other', label: p?.label || tool, detail: p?.detail, isError: !!ev.isError, dur, sub: !!p?.sub, toolId: ev.toolId, errorText: ev.isError ? clip(ev.errorText, 120) : undefined };
         break;
       }
       case 'tokens': {

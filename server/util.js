@@ -77,3 +77,21 @@ function safeHost(u) {
 export const ASK_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'request_user_input']);
 /** 长时间挂起也不当作“승인 대기”的도구 */
 export const LONG_TOOLS = new Set(['Bash', 'Task', 'Agent', 'Workflow', 'WebFetch', 'WebSearch', 'Monitor', 'exec', 'exec_command', 'shell', 'wait', 'Skill']);
+
+/** kdong: 채팅 툴팁용 전체 설명(잘리지 않은 경로·명령). 너무 길면 400자 */
+export function toolDetail(name, input) {
+  if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = { raw: input }; } }
+  input = input || {};
+  const cut = (s) => String(s || '').slice(0, 400);
+  switch (name) {
+    case 'Bash': return cut([input.description, input.command && `$ ${input.command}`].filter(Boolean).join('\n'));
+    case 'Read': case 'Edit': case 'MultiEdit': case 'Write': return cut(input.file_path);
+    case 'NotebookEdit': return cut(input.notebook_path);
+    case 'Grep': case 'Glob': return cut([input.pattern, input.path].filter(Boolean).join('  ·  '));
+    case 'WebFetch': return cut(input.url);
+    case 'WebSearch': return cut(input.query);
+    case 'Task': case 'Agent': return cut(input.description || input.subagent_type);
+    case 'Skill': return cut(input.skill);
+  }
+  return '';
+}

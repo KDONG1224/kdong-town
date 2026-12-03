@@ -155,7 +155,7 @@ export class Chat {
       }
     }
     // 작업 기록: 끝난 도구 호출(오류 포함). 디스코드 답장 도구는 말풍선으로 이미 보이니 뺀다
-    for (const e of Array.isArray(ev) ? ev : []) if (e.kind === 'toolEnd' && !/discord.*reply/i.test(e.tool || '')) items.push({ act: true, label: e.label || e.tool, err: !!e.isError, sub: !!e.sub, ts: e.ts, dur: e.dur || 0 });
+    for (const e of Array.isArray(ev) ? ev : []) if (e.kind === 'toolEnd' && !/discord.*reply/i.test(e.tool || '')) items.push({ act: true, label: e.label || e.tool, detail: e.detail || '', errText: e.errorText || '', err: !!e.isError, sub: !!e.sub, ts: e.ts, dur: e.dur || 0 });
     items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
     this.pending = this.pending.filter((q) => Date.now() - q.ts < 60000 && !items.some((it) => it.me && it.text.replace(/\s*\(첨부: [^)]+\)\s*$/, '').endsWith(q.text)));
     for (const q of this.pending) items.push({ ...q, me: true, wait: true });
@@ -170,7 +170,7 @@ export class Chat {
         const key = String(it.ts), open = this.openActs?.has(key), errs = it.acts.filter((a) => a.err).length, tail = it.acts.at(-1);
         const span = it.acts.length > 1 ? (tail.ts - (it.acts[0].ts - (it.acts[0].dur || 0))) : tail.dur; // 첫 도구 시작 ~ 마지막 끝
         const head = `${it.acts.length > 1 ? `작업 ${it.acts.length}개` : '작업'}${span ? ` · ${took(span)}` : ''} · ${esc(tail.label)}${errs ? ` · <em>실패 ${errs}</em>` : ''}`;
-        return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
+        return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}" title="${esc([a.detail || a.label, a.errText].filter(Boolean).join('\n'))}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
       }
       if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
       return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;

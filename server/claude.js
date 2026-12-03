@@ -2,7 +2,7 @@ import { groupOfProject } from './groups.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { toolCategory, toolLabel } from './util.js';
+import { toolCategory, toolLabel, toolDetail } from './util.js';
 
 const ROOT = path.join(os.homedir(), '.claude', 'projects');
 
@@ -137,7 +137,7 @@ export class ClaudeSource {
     }
     for (const b of msg.content || []) {
       if (b.type !== 'tool_use') continue;
-      store.apply({ ...base, kind: 'toolStart', toolId: b.id, tool: b.name, cat: toolCategory(b.name), label: toolLabel(b.name, b.input), sub: ctx.sub });
+      store.apply({ ...base, kind: 'toolStart', toolId: b.id, tool: b.name, cat: toolCategory(b.name), label: toolLabel(b.name, b.input), detail: toolDetail(b.name, b.input), sub: ctx.sub });
     }
     if (msg.stop_reason === 'end_turn' && !ctx.sub) {
       const s = store.session(base.sid, base.agent);
