@@ -207,7 +207,7 @@ const server = http.createServer(async (req, res) => {
     if (messagesPath) {
       const session = activeStore.sessions.get(decodeURIComponent(messagesPath[1]));
       if (!session) return json(res, { error: 'not found' }, 404);
-      const limit = Math.max(1, Math.min(80, Math.floor(+url.searchParams.get('limit') || 40)));
+      const limit = Math.max(1, Math.min(300, Math.floor(+url.searchParams.get('limit') || 40))); // kdong: 채팅 위로 올리면 더
       const before = Math.max(0, Math.floor(+url.searchParams.get('before') || 0));
       return json(res, await conversations.read(session, { limit, before }));
     }

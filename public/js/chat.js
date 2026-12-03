@@ -102,6 +102,16 @@ export class Chat {
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
+    // kdong: 무한 스크롤 — 맨 위 가까이 오면 이전 대화를 더 불러오고, 보던 자리는 그대로
+    this.log.addEventListener('scroll', async () => {
+      if (this.log.scrollTop > 80 || !this.hasMore || this.moreBusy) return;
+      this.moreBusy = true; this.log.classList.add('more');
+      const h0 = this.log.scrollHeight, t0 = this.log.scrollTop;
+      this.limit = (this.limit || 30) + 30;
+      await this.load(false);
+      this.log.scrollTop = this.log.scrollHeight - h0 + t0;
+      this.log.classList.remove('more'); this.moreBusy = false;
+    }, { passive: true });
     document.addEventListener('visibilitychange', () => this.seen());
     // kdong: 채팅 접기 — 머리줄만 남긴다(기기에 기억)
     const setMin = (on) => { el.classList.toggle('min', on); try { localStorage.setItem('kdong:chatMin', on ? '1' : '0'); } catch {} };
@@ -210,6 +220,7 @@ export class Chat {
 
   select(p) {
     this.project = p;
+    this.limit = 30; // kdong: 처음엔 최근 것만, 위로 올리면 30개씩 더
     this.seen();
     this.pending = [];
     this.remember();
@@ -234,12 +245,13 @@ export class Chat {
     const s = this.latest(this.project), p = this.project;
     if (!s) { if (this.sessions.length) this.log.innerHTML = '<div class="chat-empty">최근 대화가 없어요. 지시를 보내면 여기서 이어져요.</div>'; return; } // kdong: 상태를 아직 못 받았으면 '불러오는 중' 유지
     let r, ev = [];
-    try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=60`)).json(); } catch { return; }
+    try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=${this.limit || 30}`)).json(); } catch { return; }
     const first = (r.messages || []).find((m) => m.ts)?.ts || Date.now() - 3600e3;
     try { ev = await (await fetch(`/api/events?sid=${encodeURIComponent(s.id)}&since=${first}&limit=400`)).json(); } catch {}
     let held = [];
     try { held = await (await fetch(`/api/command/queue?project=${encodeURIComponent(p)}`)).json(); } catch {}
     if (p !== this.project) return;
+    this.hasMore = !!r.hasMore && (this.limit || 30) < 300;
     const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80;
     const items = [];
     // 디스코드로 받은 일은 디스코드로 보낸 답만, 타운 지시는 터미널 답을 보여 준다(봇의 터미널 요약은 겹치니 뺀다)
