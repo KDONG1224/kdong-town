@@ -554,3 +554,10 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .ui-tooltip[data-side="top"] .arrow { bottom: -4px; }
 .ui-tooltip[data-side="bottom"] .arrow { top: -4px; }
 @media (prefers-reduced-motion: reduce) { .ui-tooltip { transition: none; } }
+/* kdong: 사이드바 담백하게 — 점 없음, 좁게 */
+.chat-panel .chat-bots { width: 78px; padding: 8px 4px; gap: 0; }
+.chat-bots button i { display: none; }
+.chat-panel .chat-bots button { padding: 6px 8px; font-size: 12px; border-radius: 6px; color: #3c4250; }
+.chat-panel .chat-bots button.on { background: rgba(60, 66, 80, 0.85); color: #fff; }
+.chat-bots .grp { font-size: 10px; font-weight: 500; color: #7a8494; padding: 10px 8px 3px; }
+@media (max-width: 700px) { .chat-panel .chat-bots { width: 68px; } }
