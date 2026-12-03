@@ -564,3 +564,5 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-panel .chat-bots { width: 72px; }
 .chat-bots .grp { display: none; }
 @media (max-width: 700px) { .chat-panel .chat-bots { width: 72px; } }
+/* kdong: 브랜드 상태 바 안 씀 */
+#brand-panel { display: none !important; }
