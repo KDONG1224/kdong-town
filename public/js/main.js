@@ -6,6 +6,7 @@ import { World, loadTown, releaseTextures, T, addTownStatic, makeWing, fxUntil }
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { AnimalSystem } from './animals.js';
+import { startUsage } from './usage.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
 import { CollaborationPanel } from './collaboration.js';
@@ -726,6 +727,7 @@ async function setupPush() {
   } catch (e) { console.warn('push', e); }
 }
 setupPush();
+startUsage(); // kdong: Claude 사용 한도
 // 알림을 눌러 이미 열린 창으로 돌아오면 그 봇 채팅을 연다
 // addEventListener 만으로는 메시지 수신이 시작되지 않아서(startMessages 필요) onmessage 로 받는다
 const openFromPush = (d) => { const b = d?.kind === 'open' && new URL(d.url, location.href).searchParams.get('bot'); if (b) chat.open(b); };

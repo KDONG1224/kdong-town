@@ -65,7 +65,7 @@ export class Chat {
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
-      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
+      <div class="chat-usage"></div><form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
     document.body.appendChild(el);
     // kdong: 머리줄을 끌면 이동, 네 변·모서리를 끌면 크기 조절(PC만, 기기에 기억)
     const pc = () => !matchMedia('(max-width: 700px)').matches;

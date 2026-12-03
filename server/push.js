@@ -36,6 +36,9 @@ async function send(title, body, project, tag) {
   }
 }
 
+/** 아무 알림 한 건(한도 경고 등) */
+export const pushAll = (title, body) => send(title, body, null, `misc:${Date.now()}`);
+
 const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 // 알림 글은 마크다운 기호·첨부 표시를 걷어 낸 평문으로
 const plain = (t) => String(t || '')
