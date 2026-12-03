@@ -271,7 +271,7 @@ export class Chat {
     const heldTexts = new Set((Array.isArray(held) ? held : []).map((q) => q.text));
     this.pending = this.pending.filter((q) => !heldTexts.has(q.text) && ![...heldTexts].some((t) => t.startsWith(q.text)));
     for (const q of Array.isArray(held) ? held : []) items.push({ text: q.text.replace(/\s*\(첨부: [^)]+\)\s*$/, ''), ts: q.ts, me: true, wait: true, held: true, via: '타운' });
-    for (const q of this.pending) items.push({ ...q, me: true, wait: true });
+    for (const q of this.pending) items.push({ ...q, me: true, wait: !q.sent });
     // 연달은 작업 기록은 한 줄로 접는다
     const rows = [];
     for (const it of items) {
@@ -335,7 +335,8 @@ export class Chat {
     const project = this.project;
     this.input.value = ''; this.input.style.height = 'auto'; this.drawFiles();
     const note = files.length ? `📎 ${files.map((f) => f.name).join(', ')}` : '';
-    this.pending.push({ text: text || '(첨부)', note, via: '타운', ts: Date.now() });
+    const q = { text: text || '(첨부)', note, via: '타운', ts: Date.now() };
+    this.pending.push(q);
     this.load(true);
     const fail = (m) => { this.pending = this.pending.filter((q) => q.text !== (text || '(첨부)')); this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(m)}</div>`); };
     try {
@@ -346,9 +347,11 @@ export class Chat {
         paths.push(u.path);
       }
       const full = `${text || '첨부한 파일 확인해줘.'}${paths.length ? ` (첨부: ${paths.join(', ')})` : ''}`;
-      this.pending.at(-1) && (this.pending.at(-1).text = full.replace(/\s*\(첨부: [^)]+\)\s*$/, '') || '(첨부)');
+      q.text = full.replace(/\s*\(첨부: [^)]+\)\s*$/, '') || '(첨부)';
       const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text: full }) })).json();
       if (!r.ok) return fail(r.error || '보내지 못했어요');
+      // kdong: 서버가 봇 입력창에 넣었으면 바로 '보냄'으로. 봇 기록에 뜰 때까지 '보내는 중'으로 두지 않는다
+      if (!r.queued) { q.sent = true; this.load(false); }
       if (r.queued) this.log.insertAdjacentHTML('beforeend', '<div class="chat-empty">봇이 일하는 중이라 줄 세워 뒀어요. 끝나면 바로 넣을게요</div>');
       this.onSent?.(project);
     } catch (e) { fail(e.message); }
