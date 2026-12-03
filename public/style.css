@@ -692,3 +692,11 @@ body.night .pill.working { background: #ff8a3d; color: #fff; }
 /* kdong: 안 읽은 답 배지 */
 .new-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #ff6a2b; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; vertical-align: 1px; }
 .chat-panel .chat-bots button.new span::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #ff6a2b; vertical-align: 2px; }
+/* kdong: 채팅 접힘 — 머리줄만 */
+.chat-panel.min { bottom: auto !important; height: auto !important; }
+.chat-panel.min > :not(header) { display: none !important; }
+.chat-panel .fold-btn .chev { display: block; width: 7px; height: 7px; border-right: 1.6px solid #3c4250; border-bottom: 1.6px solid #3c4250; transform: translateY(2px) rotate(-135deg); transition: transform 0.18s; }
+.chat-panel.min .fold-btn .chev { transform: translateY(-2px) rotate(45deg); }
+.chat-panel .head-title { flex: 1; }
+/* kdong: 채팅이 열려 있으면 도구 바 '지휘'도 켜짐 표시 */
+body.chat-open .tb[data-act="command"] { color: var(--tb-on); background: color-mix(in srgb, var(--tb-on) 14%, transparent); }
