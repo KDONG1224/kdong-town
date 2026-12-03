@@ -547,3 +547,10 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-grip:hover { background: none; }
 .chat-grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: rgba(60, 66, 80, 0.25); }
 .chat-grip:hover::after { background: rgba(60, 66, 80, 0.55); }
+/* kdong: shadcn/ui Tooltip 모양 — bg-primary, text-xs, rounded-md, px-3 py-1.5, fade-in zoom-in-95 */
+.ui-tooltip { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 360px; padding: 6px 12px; border-radius: 6px; background: #18181b; color: #fafafa; font: 12px/1.45 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); opacity: 0; transition: opacity 0.12s ease, scale 0.12s ease; scale: 0.95; }
+.ui-tooltip[data-state="open"] { opacity: 1; scale: 1; }
+.ui-tooltip .arrow { position: absolute; width: 8px; height: 8px; margin-left: -4px; background: #18181b; rotate: 45deg; }
+.ui-tooltip[data-side="top"] .arrow { bottom: -4px; }
+.ui-tooltip[data-side="bottom"] .arrow { top: -4px; }
+@media (prefers-reduced-motion: reduce) { .ui-tooltip { transition: none; } }

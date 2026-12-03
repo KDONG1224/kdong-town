@@ -177,7 +177,7 @@ export class Hud {
   setDemo(demo, busy = false) {
     this.demo = !!demo;
     $('demo-banner').hidden = !demo;
-    document.querySelector('.demo-entry').hidden = !!demo;
+    const de = document.querySelector('.demo-entry'); if (de) de.hidden = !!demo; // kdong: 버튼 뺌
     $('demo-stage').textContent = demo?.stage || '';
     for (const button of document.querySelectorAll('[data-demo-action]')) button.disabled = busy;
   }

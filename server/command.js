@@ -9,29 +9,50 @@ const run = promisify(execFile);
 const OWNER = process.env.TOWN_OWNER || 'gkfl8807@gmail.com';
 const MAX = 2000;
 
-export async function sendCommand(req, body) {
+const queue = new Map(); // 봇(tmux) → 아직 못 넣은 지시들
+let ticking = null;
+
+async function promptText(sess) {
+  const pane = (await run('tmux', ['capture-pane', '-pt', sess])).stdout.split('\n');
+  return ((pane.filter((l) => l.startsWith('❯')).pop() || '').replace(/^❯\s?/, '')).trim();
+}
+
+async function type(sess, text) {
+  // -l 로 글자 그대로 넣고 Enter 는 따로. 붙여넣기 감지로 Enter 가 줄바꿈이 되는 걸 피하려 잠깐 쉰다
+  await run('tmux', ['send-keys', '-t', sess, '-l', `[KDONG Town 지시] ${text}`]);
+  await new Promise((r) => setTimeout(r, 400));
+  await run('tmux', ['send-keys', '-t', sess, 'Enter']);
+}
+
+/** 봇이 쉬고 입력창이 비었을 때만 넣는다. 일하는 중이면 줄 세워 두고 2초마다 확인 */
+async function flush(isBusy) {
+  for (const [sess, list] of queue) {
+    try {
+      if (!list.length) { queue.delete(sess); continue; }
+      if (isBusy(list[0].project)) continue;
+      const left = await promptText(sess);
+      if (left.includes('[KDONG Town 지시]')) continue; // 앞 지시가 아직 입력창에 있다
+      if (left) for (let i = 0; i < 3; i++) await run('tmux', ['send-keys', '-t', sess, 'C-e', 'C-u']); // 쓰다 만 찌꺼기
+      await type(sess, list.shift().text);
+    } catch { queue.delete(sess); }
+  }
+  if (![...queue.values()].some((l) => l.length)) { clearInterval(ticking); ticking = null; }
+}
+
+export async function sendCommand(req, body, isBusy = () => false) {
   const who = req.headers['tailscale-user-login'];
   if (who !== OWNER) return { status: 403, error: '지휘는 KDONG 계정의 Tailscale 접속에서만 됩니다' };
   const project = String(body.project || '');
   if (!BOT_NAME[project]) return { status: 400, error: '모르는 봇' };
-  let text = String(body.text || '').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '').trim();
+  const text = String(body.text || '').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '').trim();
   if (!text) return { status: 400, error: '내용이 비었어요' };
   if (text.length > MAX) return { status: 400, error: `${MAX}자까지` };
   const sess = project.replace(/-agent$/, '');
-  let leftover = '';
-  try {
-    await run('tmux', ['has-session', '-t', sess]);
-    // 입력창에 쓰다 만 글이 있으면 지시 앞에 붙어 버린다 → 먼저 비운다(Ctrl+U). 비운 글은 응답으로 알려 준다
-    const pane = (await run('tmux', ['capture-pane', '-pt', sess])).stdout.split('\n');
-    const promptLine = pane.filter((l) => l.startsWith('❯')).pop() || '';
-    leftover = promptLine.replace(/^❯\s?/, '').trim();
-    if (leftover) for (let i = 0; i < 3; i++) await run('tmux', ['send-keys', '-t', sess, 'C-e', 'C-u']);
-    // ponytail: -l 로 글자 그대로 넣고 Enter 는 따로. 붙여넣기 감지로 Enter 가 줄바꿈이 되는 걸 피하려 잠깐 쉰다
-    await run('tmux', ['send-keys', '-t', sess, '-l', `[KDONG Town 지시] ${text}`]);
-    await new Promise((r) => setTimeout(r, 400));
-    await run('tmux', ['send-keys', '-t', sess, 'Enter']);
-  } catch (e) {
-    return { status: 500, error: `tmux ${sess} 에 보내지 못함: ${e.message.split('\n')[0]}` };
-  }
-  return { status: 200, ok: true, project, sess, cleared: leftover || undefined };
+  try { await run('tmux', ['has-session', '-t', sess]); } catch (e) { return { status: 500, error: `tmux ${sess} 없음` }; }
+  // ponytail: 줄 세우기는 메모리에만. 타운 서버가 재시작되면 못 넣은 지시는 사라진다
+  (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text });
+  const waiting = queue.get(sess).length > 1 || isBusy(project);
+  await flush(isBusy);
+  if (queue.get(sess)?.length) ticking ||= setInterval(() => flush(isBusy), 2000);
+  return { status: 200, ok: true, project, sess, queued: waiting && !!queue.get(sess)?.length };
 }

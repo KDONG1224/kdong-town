@@ -235,7 +235,7 @@ export class Chat {
       this.pending.at(-1) && (this.pending.at(-1).text = full.replace(/\s*\(첨부: [^)]+\)\s*$/, '') || '(첨부)');
       const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text: full }) })).json();
       if (!r.ok) return fail(r.error || '보내지 못했어요');
-      if (r.cleared) this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty">봇 입력창에 남아 있던 글(${esc(r.cleared.slice(0, 40))})을 지우고 보냈어요</div>`);
+      if (r.queued) this.log.insertAdjacentHTML('beforeend', '<div class="chat-empty">봇이 일하는 중이라 줄 세워 뒀어요. 끝나면 바로 넣을게요</div>');
       this.onSent?.(project);
     } catch (e) { fail(e.message); }
   }

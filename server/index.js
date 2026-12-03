@@ -140,7 +140,7 @@ const server = http.createServer(async (req, res) => {
         try { return json(res, p === '/api/agents' ? addAgent(store, body) : { ok: removeAgent(store, String(body.id || '')) }); } catch (e) { return json(res, { error: e.message }, 400); }
       }
       if (p === '/api/command' && !origin) return json(res, { error: 'origin 필요' }, 403);
-      if (p === '/api/command') { const r = await sendCommand(req, body); return json(res, r, r.status); } // kdong: 지휘
+      if (p === '/api/command') { const r = await sendCommand(req, body, (proj) => store.snapshot().sessions.some((x) => x.project === proj && x.status === 'working')); return json(res, r, r.status); } // kdong: 지휘
       // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
       if (p === '/api/dispatch' || p === '/api/collaboration/send') return json(res, { error: 'disabled' }, 403);
       if (p === '/api/dispatch') {

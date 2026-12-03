@@ -17,6 +17,7 @@ import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
 import { GROUPS, BOT_NAME } from './groups.js';
 import { NpcSystem } from './npcs.js';
 import { Chat } from './chat.js';
+import './tooltip.js'; // kdong: shadcn 모양 공통 툴팁
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
 
 const prefs = loadPrefs();
@@ -929,12 +930,4 @@ chat = new Chat({ onSent: (project) => {
 } });
 function openCommand(project) { project ? chat.open(project) : chat.toggle(); }
 
-// kdong: 말줄임(…)으로 잘린 글은 마우스를 올리면 전체 글을 툴팁으로 보여 준다(화면 전체 공통)
-document.addEventListener('mouseover', (e) => {
-  for (let el = e.target; el && el !== document.body; el = el.parentElement) {
-    if (el.scrollWidth <= el.clientWidth + 1) continue;
-    if (getComputedStyle(el).textOverflow !== 'ellipsis') continue;
-    if (!el.title || el.dataset.autoTitle) { el.title = el.innerText.trim(); el.dataset.autoTitle = '1'; }
-    break;
-  }
-}, { passive: true });
+// kdong: 말줄임 툴팁은 tooltip.js 가 맡는다
