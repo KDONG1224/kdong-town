@@ -500,7 +500,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 /* kdong: 읽기 쉽게 — 줄·단락·목록 간격 */
 .msg.bot .md { line-height: 1.6; gap: 3px; }
 .msg.bot .md .gap { height: 10px; }
-.msg.bot .md ul { margin: 4px 0 6px; display: grid; gap: 4px; }
+.msg.bot .md ul { margin: 2px 0 4px; display: grid; gap: 0; } /* kdong: 목록은 붙여서 */
 .msg.bot .md hr { margin: 10px 0; }
 .msg.bot .md .h { margin-top: 6px; }
 .msg.me .bub p { line-height: 1.55; }
