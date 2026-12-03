@@ -185,7 +185,7 @@ export class Chat {
   /** kdong: 지금 보고 있는 봇은 읽은 걸로 */
   seen() { if (this.open_ && document.visibilityState === 'visible' && this.sessions.length) markSeen(this.project); }
   remember() { try { localStorage.setItem('kdong:chat', JSON.stringify({ open: this.open_, project: this.project })); } catch {} }
-  open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); if (!matchMedia('(pointer: coarse)').matches) this.input.focus(); } // kdong: 폰은 키보드가 화면을 덮어서 자동 포커스 안 함
+  open(project) { this.el.hidden = false; if (this.el.classList.contains('min')) { this.el.classList.remove('min'); try { localStorage.setItem('kdong:chatMin', '0'); } catch {} } /* kdong: 알림·목록에서 열면 접힌 채팅도 펼친다 */ document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); if (!matchMedia('(pointer: coarse)').matches) this.input.focus(); } // kdong: 폰은 키보드가 화면을 덮어서 자동 포커스 안 함
   close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); clearInterval(this.tick); this.remember(); }
   toggle() { this.open_ ? this.close() : this.open(); }
 

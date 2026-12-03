@@ -727,7 +727,7 @@ async function setupPush() {
 setupPush();
 // 알림을 눌러 이미 열린 창으로 돌아오면 그 봇 채팅을 연다
 // addEventListener 만으로는 메시지 수신이 시작되지 않아서(startMessages 필요) onmessage 로 받는다
-const openFromPush = (d) => { const b = d?.kind === 'open' && new URL(d.url, location.href).searchParams.get('bot'); if (b) { chat.el.classList.remove('min'); chat.open(b); } };
+const openFromPush = (d) => { const b = d?.kind === 'open' && new URL(d.url, location.href).searchParams.get('bot'); if (b) chat.open(b); };
 if (navigator.serviceWorker) navigator.serviceWorker.onmessage = (e) => openFromPush(e.data);
 try { new BroadcastChannel('town').onmessage = (e) => openFromPush(e.data); } catch {}
 addEventListener('keydown', unlockAudio);
