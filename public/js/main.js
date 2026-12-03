@@ -231,7 +231,8 @@ function hideSplash() {
   if (splashDone) return; splashDone = true;
   const el = document.getElementById('splash');
   if (!el) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }));
+  // 원식이 등장(약 0.8초)은 보이게 최소 1.4초는 띄운다
+  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); })), Math.max(0, 1400 - performance.now()));
 }
 setTimeout(hideSplash, 12000);
 function onState(s) {

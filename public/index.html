@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>KDONG Town</title>
-  <!-- kdong: 파비콘(힉스필드 후보 2) -->
+  <!-- kdong: 파비콘 — 촌장 원식이(힉스필드 C2) -->
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0f3d2a">
+  <meta name="theme-color" content="#013a21">
   <link rel="stylesheet" href="/style.css">
   <script type="importmap">
     { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
@@ -17,9 +17,19 @@
 </head>
 <body>
   <!-- kdong: 첫 화면 — 마을과 봇 상태가 다 그려질 때까지 가림막 -->
-  <div id="splash" aria-live="polite" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#0f3d2a;color:#e9f3ec;transition:opacity .45s ease">
-    <div style="display:grid;justify-items:center;gap:14px"><img src="/icon-192.png" alt="" width="84" height="84" style="border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><b style="font-size:18px;letter-spacing:.02em">KDONG Town</b><span class="splash-dots" style="font-size:12px;opacity:.7">마을 불러오는 중</span></div>
+  <div id="splash" aria-live="polite" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#013a21;color:#f3ecd9;transition:opacity .45s ease">
+    <div style="display:grid;justify-items:center;gap:6px"><div id="splash-anim" style="width:220px;height:220px"><img src="/splash/chief-wave.webp" alt="" width="220" height="220" style="display:block"></div><b style="font-size:18px;letter-spacing:.02em">KDONG Town</b><span class="splash-dots" style="font-size:12px;opacity:.7">마을 불러오는 중</span></div>
   </div>
+  <!-- kdong: 스플래시 로띠 — 촌장 원식이가 랜턴 들고 인사(실패하면 위 정지 그림 그대로) -->
+  <script src="/vendor/lottie/lottie_light.min.js"></script>
+  <script>
+    try {
+      const box = document.getElementById('splash-anim');
+      const a = lottie.loadAnimation({ container: box, renderer: 'svg', loop: false, autoplay: true, path: '/splash/splash.json' });
+      a.addEventListener('DOMLoaded', () => { const i = box.querySelector('img'); if (i) i.remove(); });
+      a.addEventListener('complete', () => { a.loop = true; a.playSegments([30, 90], true); });
+    } catch (e) {}
+  </script>
   <div id="push-ask" class="push-ask" hidden><span>폰으로 알림 받기</span><button type="button" class="btn primary" id="push-on">켜기</button><button type="button" class="btn" id="push-later" aria-label="나중에">나중에</button></div>
   <div id="scene"></div>
 

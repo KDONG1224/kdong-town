@@ -219,6 +219,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/jobs') return json(res, isDemo ? [] : listJobs());
 
     if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE);
+    if (p.startsWith('/vendor/lottie/')) { const L = path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'); return serveFile(res, path.join(L, p.slice(15)), L); } // kdong: 스플래시 로띠
     return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC);
   } catch (e) {
     if (e instanceof CollaborationError) return json(res, { error: e.message }, e.status);
