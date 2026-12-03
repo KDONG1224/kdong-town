@@ -18,7 +18,7 @@ export function upload(req) {
     const name = path.basename(decodeURIComponent(String(req.headers['x-name'] || 'file'))).replace(/[^\w.\-가-힣]/g, '_').slice(-80) || 'file';
     const now = new Date(Date.now() + 9 * 3600e3).toISOString().replace(/[-:T]/g, '').slice(0, 14);
     fs.mkdirSync(UPLOADS, { recursive: true });
-    const file = path.join(UPLOADS, `${now}_${name}`);
+    const file = path.join(UPLOADS, `${now}_${Math.random().toString(36).slice(2, 6)}_${name}`); // kdong: 같은 초에 같은 이름(image.png)이 여러 개 와도 안 겹치게
     let size = 0;
     const out = fs.createWriteStream(file);
     req.on('data', (c) => { size += c.length; if (size > MAX) { req.destroy(); out.destroy(); fs.rmSync(file, { force: true }); resolve({ status: 413, error: '25MB까지' }); } });
