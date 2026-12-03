@@ -35,7 +35,7 @@ const ICONS = {
 // kdong: 필요한 것만. 회전·확대는 드래그·휠·핀치로, 날씨·낮밤은 자동, 감상 모드·음악·다시 보기는 뺐다
 const TOOLS = [
   ['command', '지휘'], ['home', '전체 보기'], '|',
-  ['labels', '이름표'], ['notify', '알림'], ['report', '통계'], ['panel', '패널'],
+  ['labels', '이름표'], ['report', '통계'], ['panel', '패널'],
 ];
 
 const agentTag = (a) => `<span class="ag" style="--c:${AGENT[a]?.color || '#888'}">${esc(AGENT[a]?.name || a)}</span>`;

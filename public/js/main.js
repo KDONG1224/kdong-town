@@ -631,7 +631,7 @@ async function onAction(act, value) {
 }
 function syncPrefs() {
   alerts.sound = prefs.sound;
-  alerts.notify = prefs.notify;
+  alerts.notify = true; // kdong: 브라우저 알림은 늘 켬(도구 바에서 뺌)
   townAudio.configure(prefs);
   document.body.classList.toggle('nolabels', !prefs.labels);
   document.body.classList.toggle('nopanel', prefs.panel === false);
@@ -679,6 +679,8 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { 
 syncPrefs();
 const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
 addEventListener('pointerdown', unlockAudio, { passive: true });
+// kdong: 알림 허용을 아직 안 물었으면 첫 클릭 때 묻는다(브라우저가 클릭 없이 묻는 걸 막음)
+addEventListener('pointerdown', () => { if ('Notification' in window && Notification.permission === 'default') alerts.requestNotify(); }, { once: true, passive: true });
 addEventListener('keydown', unlockAudio);
 
 // ---------- 悬停与点击 ----------
