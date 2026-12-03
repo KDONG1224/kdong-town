@@ -100,13 +100,14 @@ export class Store {
         if (ev.permissionMode) s.permissionMode = ev.permissionMode;
         if (ev.cwd) s.cwd = ev.cwd;
         if (ev.file) s.file = ev.file;
-        if (ev.prompt) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
+        if (ev.prompt && !/^(백그라운드 작업 보고$|\/)/.test(ev.prompt)) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
         if (ev.prompt && s.turnActive && s.turn && !s.turn.prompt) s.turn.prompt = clip(ev.prompt, 140);
         break;
       case 'turnStart':
         s.turnActive = true; s.turnStartedAt = ts; s.ended = false;
         s.softWait = null; s.hookWait = null;
-        if (ev.prompt) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
+        // kdong: 마지막 받은 말엔 사람 말만 — 백그라운드 작업 보고·/compact 같은 내부 신호는 뺀다
+        if (ev.prompt && !/^(백그라운드 작업 보고$|\/)/.test(ev.prompt)) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
         b.prompts++;
         out = { kind: 'turnStart', prompt: clip(ev.prompt, 60) };
         break;
