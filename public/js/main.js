@@ -190,6 +190,7 @@ const collaboration = new CollaborationPanel({
   },
 });
 const panels = new PanelControls({ onLayout: () => { frame(); kick(); } });
+prefs.showSleep = true; // kdong: 쉬는 봇도 늘 보이게
 hud.showSleep = prefs.showSleep;
 document.getElementById('show-sleep').checked = prefs.showSleep;
 

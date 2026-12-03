@@ -46,7 +46,7 @@
         <b>세션</b>
         <!-- kdong: 데모 체험 버튼 뺌(가짜 데이터 시연이라 필요 없음) -->
         <span class="filter" id="filter" hidden></span>
-        <label class="switch"><input type="checkbox" id="show-sleep"><span>잠듦 표시</span></label>
+        <input type="checkbox" id="show-sleep" checked hidden><!-- kdong: 잠듦 표시 늘 켬, 스위치 숨김 -->
       </div>
       <section class="demo-banner" id="demo-banner" hidden aria-label="데모 모드">
         <div class="row"><b>데모 모드 · 모의 데이터만</b><button class="btn" data-demo-action="restart">데모 다시 시작</button><button class="btn" data-demo-action="exit">나가기</button></div>
