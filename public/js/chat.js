@@ -196,6 +196,11 @@ export class Chat {
     const cur = this.latest(this.project);
     if (cur && (!prev || cur.id !== prev.id || cur.lastActivity !== prev.lastActivity || cur.status !== prev.status)) this.soon();
     this.seen();
+    // kdong: 사이드바 순서 — 지휘는 맨 위 고정, 나머지는 최근 활동순(세션 목록과 같게)
+    const nav = this.el.querySelector('.chat-bots'), last = (p) => Math.max(0, ...this.sessions.filter((x) => x.project === p).map((x) => x.lastActivity || 0));
+    const btns = [...nav.querySelectorAll('[data-bot]')];
+    const want = [...btns].sort((x, y) => (y.dataset.bot === 'control-agent') - (x.dataset.bot === 'control-agent') || last(y.dataset.bot) - last(x.dataset.bot));
+    if (want.some((b, i) => b !== btns[i])) for (const b of want) nav.appendChild(b);
     for (const b of this.el.querySelectorAll('[data-bot]')) {
       const st = this.statusOf(b.dataset.bot);
       b.classList.toggle('new', unread(b.dataset.bot, this.sessions));
