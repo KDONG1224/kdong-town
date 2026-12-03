@@ -144,12 +144,8 @@ const toWorld = (v, D) => { D.group.updateMatrixWorld(true); return D.group.loca
 const factoryPos = (D, i) => D.factories[i].group.getWorldPosition(new THREE.Vector3());
 
 // 按左右패널留出的空间取景，不수정变相机控制和场景坐标。
-function frame() {
-  const show = prefs.panel !== false && !document.body.classList.contains('tank') && innerWidth >= 900;
-  const left = show ? document.getElementById('left').getBoundingClientRect().right : 0;
-  const right = show && document.body.classList.contains('drawer-open') ? innerWidth - document.getElementById('drawer').getBoundingClientRect().left : 0;
-  camera.setViewOffset(innerWidth, innerHeight, -(left - right) / 2, 0, innerWidth, innerHeight);
-}
+// kdong: 패널을 열고 닫을 때 지도가 옆으로 밀리지 않게 — 화면 중심 보정을 하지 않는다
+function frame() { camera.clearViewOffset(); }
 
 // ---------- HUD ----------
 let snap = null;
