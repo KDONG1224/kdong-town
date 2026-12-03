@@ -4,6 +4,27 @@ import { GROUPS, BOT_NAME } from './groups.js';
 import { STATUS, esc } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
+/** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선). 먼저 이스케이프해서 안전하다 */
+function md(src) {
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const out = [];
+  let list = null;
+  for (const raw of esc(src).split('\n')) {
+    const li = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+    if (li) { (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(raw)) out.push('<hr>');
+    else if (/^#{1,4}\s+/.test(raw)) out.push(`<b class="h">${inline(raw.replace(/^#{1,4}\s+/, ''))}</b>`);
+    else out.push(raw.trim() ? `<span>${inline(raw)}</span>` : '<span class="gap"></span>');
+  }
+  if (list) out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('');
+}
+
 const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
@@ -31,6 +52,19 @@ export class Chat {
       <div class="chat-log" aria-live="polite"></div>
       <form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form>`;
     document.body.appendChild(el);
+    // 왼쪽 가장자리를 끌어 가로 크기 조절(기기에 기억)
+    const grip = document.createElement('div');
+    grip.className = 'chat-grip';
+    el.appendChild(grip);
+    try { const w = +localStorage.getItem('kdong:chatW'); if (w) el.style.width = `${w}px`; } catch {}
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const right = innerWidth - el.getBoundingClientRect().right;
+      const move = (ev) => { el.style.width = `${Math.max(300, Math.min(innerWidth - 120, innerWidth - right - ev.clientX))}px`; };
+      const up = () => { grip.removeEventListener('pointermove', move); try { localStorage.setItem('kdong:chatW', parseInt(el.style.width)); } catch {} };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up, { once: true });
+    });
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
@@ -96,7 +130,7 @@ export class Chat {
     const all = [...items, ...this.pending.map((q) => ({ ...q, me: true, wait: true }))];
     this.log.innerHTML = all.length ? all.map((it) => it.me
       ? `<div class="msg me${it.wait ? ' wait' : ''}"><span class="meta">${it.via ? `${it.via} · ` : ''}${it.wait ? '보내는 중' : hhmm(it.ts)}</span><p>${esc(it.text)}</p></div>`
-      : `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><p>${esc(it.text)}</p><span class="meta">${it.via ? `${it.via} · ` : ''}${hhmm(it.ts)}</span></div></div>`).join('')
+      : `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${md(it.text)}</div><span class="meta">${it.via ? `${it.via} · ` : ''}${hhmm(it.ts)}</span></div></div>`).join('')
       : '<div class="chat-empty">아직 대화가 없어요.</div>';
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;
   }
