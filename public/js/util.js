@@ -150,5 +150,5 @@ export const plainText = (t) => String(t || '')
   .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|`/g, '')
   .replace(/^\s{0,3}(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s?)/gm, '').replace(/\s+/g, ' ').trim();
 
-// kdong: 목록 정렬·'몇 분 전' 기준 — 대화가 끝난 시각. 자동 정리(compact) 같은 내부 움직임은 치지 않는다. 일하는 중이면 지금
-export const talkAt = (s) => (!s ? 0 : ['working', 'waiting', 'stalled'].includes(s.status) ? s.lastActivity || 0 : s.lastTurnEndAt || s.lastActivity || 0);
+// kdong: 목록 정렬·'몇 분 전' 기준
+export const talkAt = (s) => (s?.townAt || 0); // kdong: 타운 채팅방에서 마지막으로 오간 시각(디스코드 제외)

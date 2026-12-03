@@ -108,6 +108,9 @@ export class Store {
         s.softWait = null; s.hookWait = null;
         // kdong: 마지막 받은 말엔 사람 말만 — 백그라운드 작업 보고·/compact 같은 내부 신호는 뺀다
         if (ev.prompt && !/^(백그라운드 작업 보고$|\/)/.test(ev.prompt)) { s.lastPrompt = clip(ev.prompt, 140); if (!s.firstPrompt) s.firstPrompt = clip(ev.prompt, 60); }
+        // kdong: 타운 채팅방 기준 시각 — 타운 지시가 들어오거나 그 답이 끝난 때만(디스코드 대화는 안 침)
+        s.townTurn = String(ev.prompt || '').slice(0, 100).includes('[KDONG Town 지시]');
+        if (s.townTurn) s.townAt = ts;
         b.prompts++;
         out = { kind: 'turnStart', prompt: clip(ev.prompt, 60) };
         break;
@@ -149,6 +152,7 @@ export class Store {
       case 'turnEnd':
         if (!s.turnActive && s.turn?.endedAt) break;
         s.turnActive = false; s.lastTurnEndAt = ts; s.lastTurnEndReason = ev.reason || 'done';
+        if (s.townTurn) s.townAt = ts;
         for (const [k, p] of s.pending) if (!p.sub || ev.reason !== 'done') s.pending.delete(k);
         s.hookWait = null; s.softWait = null;
         if (ev.reason === 'done') b.turns++;
@@ -235,7 +239,7 @@ export class Store {
         id: s.id, agent: s.agent, title: s.title || s.firstPrompt || '이름 없는 세션', project: projectName(s.cwd), cwd: s.cwd,
         model: s.model, permissionMode: s.permissionMode, status: st.status, reason: st.reason, guess: !!st.guess,
         lastActivity: s.lastActivity, createdAt: s.createdAt, turnStartedAt: s.turnActive ? s.turnStartedAt : 0,
-        lastTurnEndAt: s.lastTurnEndAt, lastPrompt: s.lastPrompt, current: this.currentTool(s), subagents: subs,
+        lastTurnEndAt: s.lastTurnEndAt, townAt: s.townAt || 0, lastPrompt: s.lastPrompt, current: this.currentTool(s), subagents: subs,
         lastTurnEndReason: s.lastTurnEndReason,
         lastError: s.lastError, tokens: s.tokens,
       });
