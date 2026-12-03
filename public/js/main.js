@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { World, loadTown, releaseTextures, T, addTownStatic, makeWing } from './world.js';
+import { World, loadTown, releaseTextures, T, addTownStatic, makeWing, fxUntil } from './world.js';
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { Hud } from './hud.js';
@@ -919,7 +919,8 @@ function loop(now) {
   if (now - lastMap > 250) { lastMap = now; drawMinimap(); }
 
   const tank = document.body.classList.contains('tank');
-  const fast = tour || replay || tank || world.rain.visible || world.snow.visible || world.flash > 0 || parcels.moving() || npcs.moving() || Object.values(actors).some((a) => a.busy());
+  const fast = tour || replay || tank || world.rain.visible || world.snow.visible || world.flash > 0 || parcels.moving() || npcs.moving() || Object.values(actors).some((a) => a.busy())
+    || performance.now() < fxUntil || world.hq?.working || Object.values(world.districts).some((d) => d.factories.some((f) => f.status === 'working')); // kdong: 작업 효과는 부드럽게
   // 萤火虫只在别的东西需要重画时顺带动，夜里没动静也能完全停帧
   const ambient = world.envMoving || Object.values(actors).some((a) => !a.calm())
     || Object.values(world.districts).some((d) => d.factories.some((f) => f.status === 'working' || f.status === 'waiting'));

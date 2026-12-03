@@ -235,7 +235,7 @@ export class World {
     }
     const hit = hitbox(new THREE.CylinderGeometry(R, R, 1).translate(0, 0.5, 0), { kind: 'agent', agent: 'hq' });
     g.add(hit);
-    const fx = workFx(); fx.group.scale.set(R / 3.2, 1.3, R / 3.2); g.add(fx.group); // kdong: 지휘가 일하면 본부도 물결·빛기둥
+    const fx = workFx(); fx.root.scale.set(1, 1.3, 1); g.add(fx.root); // kdong: 지휘가 일하면 본부도 물결·빛기둥
     this.pickables.push(hit);
     const { el, obj } = label('pill hub-pill hq-pill', '<b></b><span>지휘</span>');
     el.querySelector('b').textContent = meta.name;
@@ -245,7 +245,7 @@ export class World {
       const t = Math.max(0, Math.min(1, (x * ax + z * az) / (ax * ax + az * az)));
       return Math.hypot(x - t * ax, z - t * az);
     };
-    this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, el, fx, working: false,
+    this.hq = { agent: 'hq', group: g, full, lod, accent: meta.color, el, fx, fxK: R / 3.2, working: false,
       blocked: (x, z) => Math.hypot(x, z) < R + 2 || segs.some(([ax, az]) => near(x, z, ax, az) < 3) || ponds.some(([px, pz]) => Math.hypot(x - px, z - pz) < T.pond.r + 2.5),
       plaza: { agentPos: new THREE.Vector3(0, 0.5, 0), center: new THREE.Vector3(0, 0.5, 0) } };
     this.forestKey = '';
@@ -429,14 +429,7 @@ export class World {
   /** 매帧：날씨与낮/밤、视锥裁剪与远近切换，再推进看得见的街区；target 是镜头注视点 */
   update(dt, t, camera, target) {
     this.camDist = camera.position.distanceTo(target);
-    const hf = this.hq?.fx;
-    if (hf) {
-      hf.group.visible = !!this.hq.working;
-      if (hf.group.visible) {
-        for (const r of hf.rings) { const ph = (t * 0.4 + r.userData.phase) % 1; r.scale.setScalar(2.6 + ph * 3); r.material.opacity = 0.5 * (1 - ph); }
-        hf.beam.material.opacity = 0.2 + 0.08 * Math.sin(t * 3);
-      }
-    }
+    if (this.hq?.fx) animateFx(this.hq.fx, !!this.hq.working, t, this.hq.fxK || 1.8);
     // 雷电
     if (this.env.storm > 0.5) {
       this.nextFlash -= dt;
@@ -723,14 +716,7 @@ export class District {
     for (const f of this.factories) {
       const st = f.status;
       if (f.info) f.beacon.scale.setScalar(st === 'waiting' ? 1 + 0.35 * Math.sin(t * 6) : st === 'working' ? 2.2 + 0.6 * Math.sin(t * 5) : 1);
-      if (f.fx) {
-        const on = st === 'working' && !!f.info;
-        f.fx.group.visible = on;
-        if (on) {
-          for (const r of f.fx.rings) { const ph = (t * 0.45 + r.userData.phase) % 1; r.scale.setScalar(2.4 + ph * 4.2); r.material.opacity = 0.55 * (1 - ph); }
-          f.fx.beam.material.opacity = 0.22 + 0.1 * Math.sin(t * 3);
-        }
-      }
+      if (f.fx) animateFx(f.fx, st === 'working' && !!f.info, t);
       const smoking = st === 'working';
       for (const p of f.puffs) {
         p.visible = smoking;
@@ -747,10 +733,19 @@ export class District {
 
 // kdong: 일하는 작업장 표시 — 바닥에 퍼지는 주황 물결 2겹 + 위로 솟는 빛기둥. 멀리서도 보이게
 const FX_COLOR = new THREE.Color('#ff8a3d');
+const DOT = (() => { // 불티용 동그란 빛 점
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
 function workFx() {
-  const group = new THREE.Group();
+  const root = new THREE.Group();
+  const group = new THREE.Group(); // 일하는 동안만 보이는 것
   group.visible = false;
-  const mat = () => new THREE.MeshBasicMaterial({ color: FX_COLOR, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending });
+  root.add(group);
+  const mat = (c = FX_COLOR) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending });
   const rings = [0, 0.5].map((phase) => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 48).rotateX(-Math.PI / 2), mat());
     m.position.y = 0.08; m.userData.phase = phase; group.add(m); return m;
@@ -758,7 +753,41 @@ function workFx() {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.9, 16, 20, 1, true).translate(0, 8, 0), mat());
   beam.renderOrder = 3;
   group.add(beam);
-  return { group, rings, beam };
+  // 위로 떠오르는 불티
+  const N = 36, seed = Float32Array.from({ length: N * 3 }, () => Math.random());
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffb066', map: DOT, size: 9, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  sparks.frustumCulled = false;
+  group.add(sparks);
+  // 일이 끝나는 순간 한 번 — 초록 물결이 크게 퍼진다
+  const done = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.2, 56).rotateX(-Math.PI / 2), mat(new THREE.Color('#5fe08a')));
+  done.position.y = 0.1; done.visible = false;
+  root.add(done);
+  return { root, group, rings, beam, sparks, seed, done, doneAt: -1, was: false };
+}
+
+/** kdong: 일하는 중 효과 + 끝나는 순간 효과. working 이 true→false 로 바뀌면 끝난 걸로 본다 */
+export let fxUntil = 0; // kdong: 끝남 효과가 도는 동안은 계속 그리게
+function animateFx(fx, working, t, k = 1) {
+  if (fx.was && !working) { fx.doneAt = t; fxUntil = performance.now() + 1700; }
+  fx.was = working;
+  fx.group.visible = working;
+  if (working) {
+    for (const r of fx.rings) { const ph = (t * 0.45 + r.userData.phase) % 1; r.scale.setScalar(k * (2.4 + ph * 4.2)); r.material.opacity = 0.55 * (1 - ph); }
+    fx.beam.material.opacity = 0.22 + 0.1 * Math.sin(t * 3);
+    fx.beam.scale.set(k, 1, k);
+    const a = fx.sparks.geometry.attributes.position, sd = fx.seed;
+    for (let n = 0; n < a.count; n++) {
+      const ph = (t * (0.25 + sd[n * 3] * 0.35) + sd[n * 3 + 1]) % 1, ang = sd[n * 3 + 2] * Math.PI * 2 + t * 0.6, rr = k * (0.8 + sd[n * 3] * 1.8) * (1 - ph * 0.5);
+      a.setXYZ(n, Math.cos(ang) * rr, 0.5 + ph * 11, Math.sin(ang) * rr);
+    }
+    a.needsUpdate = true;
+    fx.sparks.material.opacity = 0.85;
+  }
+  const d = t - fx.doneAt, on = fx.doneAt >= 0 && d < 1.6;
+  fx.done.visible = on;
+  if (on) { const e = d / 1.6; fx.done.scale.setScalar(k * (2 + e * 10)); fx.done.material.opacity = 0.85 * (1 - e) ** 1.5; }
 }
 
 // ================= kdong: 마을 전체를 한 덩어리로 구운 배치(town.json 의 town) =================
@@ -823,7 +852,7 @@ export function makeWing(world, agent, meta) {
     const { el, obj } = label('pill factory-pill empty', '<i></i><b>빈 작업장</b><em></em>');
     el.dataset.slot = i; el.dataset.agent = agent;
     obj.position.set(0.5, 5.6, 0);
-    const wfx = workFx(); wfx.group.position.set(0.5, 0, 0); g.add(wfx.group);
+    const wfx = workFx(); wfx.root.position.set(0.5, 0, 0); g.add(wfx.root);
     g.add(obj);
     d.full.add(g);
     return { group: g, roof, roofColor: T.roofColors[(i * 2 + Object.keys(T.town.wings).indexOf(agent)) % T.roofColors.length], win, beacon, lampMat, puffs, chimneyTop: v3(info.chimney), el, info: null, status: 'idle', fx: wfx };
