@@ -561,3 +561,6 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-panel .chat-bots button.on { background: rgba(60, 66, 80, 0.85); color: #fff; }
 .chat-bots .grp { font-size: 10px; font-weight: 500; color: #7a8494; padding: 10px 8px 3px; }
 @media (max-width: 700px) { .chat-panel .chat-bots { width: 68px; } }
+.chat-panel .chat-bots { width: 72px; }
+.chat-bots .grp { display: none; }
+@media (max-width: 700px) { .chat-panel .chat-bots { width: 72px; } }

@@ -8,7 +8,7 @@ export const GROUPS = {
   content: { name: '콘텐츠·기타', color: '#b56a7a', dir: 'w', bots: ['video-agent', 'misc-agent'] },
 };
 export const BOT_NAME = {
-  'control-agent': '원식이(지휘)', 'stock-agent': '주식', 'trading-agent': '매매', 'crypto-agent': '코인', 'lotto-agent': '로또',
+  'control-agent': '지휘', 'stock-agent': '주식', 'trading-agent': '매매', 'crypto-agent': '코인', 'lotto-agent': '로또',
   'housing-agent': '행복주택', 'auction-agent': '경매', 'asset-agent': '자산', 'wedding-agent': '결혼',
   'recruit-agent': '채용', 'school-agent': '학교', 'blog-agent': '블로그', 'video-agent': '영상', 'misc-agent': 'misc',
 };
