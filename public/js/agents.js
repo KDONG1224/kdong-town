@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AGENT } from './util.js';
+import { AGENT, esc, workVerb } from './util.js';
 import { MODELS, bakedMat } from './world.js';
 
 function label(cls, html) {
@@ -120,10 +120,12 @@ export class AgentActor {
     this.state = st;
     this.counts = c;
     const parts = [];
-    if (c.working + c.stalled) parts.push(`${c.working + c.stalled} 실행 중`);
+    const cur = list.find((x) => x.status === 'working')?.current; // kdong: '1 실행 중' 대신 지금 하는 일
+    if (c.working + c.stalled) parts.push(esc(cur ? workVerb(cur.tool) : '생각하는 중'));
     if (c.waiting) parts.push(`<em>${c.waiting} 응답 대기</em>`);
     if (!parts.length) parts.push(awake ? '대기' : '잠듦');
     this.nameEl.querySelector('span').innerHTML = ' · ' + parts.join(' · ');
+    this.nameEl.classList.toggle('working', st === 'working');
     this.summary = parts.join(' · ').replace(/<[^>]+>/g, '');
     this.bubble.obj.visible = !!c.waiting;
     this.bubble.el.textContent = c.waiting > 1 ? `!${c.waiting}` : '!';

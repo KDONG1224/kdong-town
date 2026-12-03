@@ -18,7 +18,7 @@ import { GROUPS, BOT_NAME } from './groups.js';
 import { NpcSystem } from './npcs.js';
 import { Chat } from './chat.js';
 import './tooltip.js'; // kdong: shadcn 모양 공통 툴팁
-import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
+import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth, workVerb } from './util.js';
 
 const prefs = loadPrefs();
 let demoMode = false, currentRun = 0, modeBusy = false, modeEpoch = 0, stream = null;
@@ -281,7 +281,8 @@ function onState(s) {
         const st = list.reduce((m, x) => (RANK[x.status] < RANK[m] ? x.status : m), 'sleep');
         const active = list.some((x) => ['working', 'waiting', 'stalled'].includes(x.status));
         if (active) D.activeSlots.add(i);
-        D.setFactory(i, { name: BOT_NAME[proj] || proj, count: list.length, status: st, statusColor: STATUS[st].color, active, title: `${BOT_NAME[proj] || proj} · ${STATUS[st].text}` });
+        const cur = list.find((x) => x.status === 'working')?.current;
+        D.setFactory(i, { name: BOT_NAME[proj] || proj, count: list.length, status: st, statusColor: STATUS[st].color, active, doing: cur ? workVerb(cur.tool) : '생각하는 중', title: `${BOT_NAME[proj] || proj} · ${STATUS[st].text}${cur ? ` · ${cur.label || cur.tool}` : ''}` });
         D.factories[i].el.tabIndex = 0;
         D.factories[i].el.setAttribute('role', 'button');
       }
@@ -332,6 +333,7 @@ function onState(s) {
     const hl = s.sessions.filter((x) => x.agent === 'hq');
     actors.hq.setSessions(hl);
     world.hq.el.querySelector('span').textContent = STATUS[actors.hq.state]?.text || '지휘';
+    world.hq.working = actors.hq.state === 'working';
   }
   npcs.sync(s.sessions);
   chat?.setState(s);

@@ -676,3 +676,13 @@ body.night { --tb-on: #ff9d66; }
 #clock-weather { display: none; } /* kdong: 날씨 글은 뺌(하늘 연출은 그대로) */
 #clock-time { font-variant-numeric: tabular-nums; }
 #stats-panel { display: none !important; } /* kdong: 상단 통계 바 뺌(통계는 오른쪽 패널 통계 탭) */
+/* kdong: 일하는 봇 이름표 — 주황 바탕, 숨 쉬는 테두리, 지금 하는 일 */
+.pill.working { background: #ff8a3d; color: #fff; animation: kd-work 1.6s ease-in-out infinite; }
+.pill.working b { color: #fff; }
+.pill.working em { color: #fff; font-weight: 500; opacity: 0.92; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.working i { background: #fff !important; animation: kd-dot 0.9s ease-in-out infinite; }
+body.night .pill.working { background: #ff8a3d; color: #fff; }
+@keyframes kd-work { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 138, 61, 0.55), 0 2px 8px rgba(30, 50, 30, 0.18); } 50% { box-shadow: 0 0 0 7px rgba(255, 138, 61, 0), 0 2px 8px rgba(30, 50, 30, 0.18); } }
+@keyframes kd-dot { 0%, 100% { transform: scale(0.7); opacity: 0.6; } 50% { transform: scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pill.working, .pill.working i { animation: none; } }
+.pill.working span, .pill.working span em, body.night .pill.working span { color: #fff !important; opacity: 0.95; }

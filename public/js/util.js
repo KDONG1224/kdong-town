@@ -112,3 +112,17 @@ export function loadPrefs() {
   try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return def; }
 }
 export function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch {} }
+
+// kdong: 3D 이름표용 — 도구 이름을 짧은 한국어 동작으로
+export function workVerb(tool = '') {
+  const t = String(tool);
+  if (/reply|discord/i.test(t)) return '답장 쓰는 중';
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(t)) return '고치는 중';
+  if (/^(Read)$/.test(t)) return '읽는 중';
+  if (/^(Grep|Glob|LS)$/.test(t)) return '찾는 중';
+  if (/^(Bash|BashOutput)$/.test(t)) return '명령 실행 중';
+  if (/Web|fetch|search/i.test(t)) return '웹 찾는 중';
+  if (/^(Task|Agent)$/.test(t)) return '도우미와 일하는 중';
+  if (/^mcp__/.test(t)) return '도구 쓰는 중';
+  return '생각하는 중';
+}
