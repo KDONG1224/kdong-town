@@ -703,7 +703,7 @@ body.chat-open .tb[data-act="command"] { color: var(--tb-on); background: color-
 /* kdong: 폰 — 세션 바·알림 카드를 도구 바(홈 바 여백 포함) 위로 */
 @media (max-width: 900px) {
   .left, .left.is-collapsed { bottom: calc(84px + env(safe-area-inset-bottom)); }
-  .toasts, body.drawer-open .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toasts, body.drawer-open .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; z-index: 40; } /* 폰 알림 카드는 위에서, 채팅 위로 */
   .drawer { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 /* kdong: 세션 목록 — 일하는 봇은 도는 로딩 + '작업 중' */
