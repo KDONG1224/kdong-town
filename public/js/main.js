@@ -258,7 +258,6 @@ function onState(s) {
   for (const x of s.sessions) ensureAgent(x.agent);
   if (!didHome && Object.keys(world.districts).length) { didHome = true; home(true); } // kdong: 처음 열면 전경
   hud.setState(s);
-  hud.setClock(s.now);
 
   parcels.activeAgents.clear();
   for (const [a, D] of Object.entries(world.districts)) {
@@ -921,7 +920,7 @@ function loop(now) {
   else if (ambient) timer = setTimeout(kick, 83);
   else timer = setTimeout(drawMinimap, 300); // 停下전把미니맵补成最终位置
 }
-setInterval(() => { if (!snap) hud.setClock(Date.now()); }, 1000);
+setInterval(() => hud.setClock(Date.now()), 1000); // kdong: 초가 흐르게 매초
 kick();
 switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').then(() => { try { const t = localStorage.getItem('kdong:drawer'); if (t) hud.openTab(t); } catch {} }) /* kdong: 오른쪽 패널 복원 */.catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
 

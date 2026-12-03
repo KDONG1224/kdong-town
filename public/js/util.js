@@ -36,14 +36,14 @@ export const ROOF_COLORS = ['#7fa7d9', '#e58a6d', '#86c5a4', '#f2c26b', '#b59ce0
 
 // 월律按本机时区
 const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-const partsFmt = new Intl.DateTimeFormat('en-US', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const partsFmt = new Intl.DateTimeFormat('en-US', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const WEEK = { Mon: '월', Tue: '화', Wed: '수', Thu: '목', Fri: '금', Sat: '토', Sun: '일' };
 
 /** 本机时间的各개部분 */
 export function localParts(ts = Date.now()) {
   const p = Object.fromEntries(partsFmt.formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
   const hh = p.hour === '24' ? '00' : p.hour;
-  return { hh, mm: p.minute, month: +p.month, day: +p.day, week: WEEK[p.weekday] || p.weekday, minutes: +hh * 60 + +p.minute };
+  return { hh, mm: p.minute, ss: p.second, month: +p.month, day: +p.day, week: WEEK[p.weekday] || p.weekday, minutes: +hh * 60 + +p.minute };
 }
 
 export const fmtClock = (ts) => timeFmt.format(new Date(ts));

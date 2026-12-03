@@ -673,3 +673,5 @@ body.night { --tb-on: #ff9d66; }
 [data-panel] > .panel-toggle:hover { background: var(--soft); color: var(--text); }
 .panel-toggle .chev { display: block; width: 7px; height: 7px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: translateY(2px) rotate(-135deg); transition: transform 0.18s; }
 .is-collapsed > .panel-toggle .chev { transform: translateY(-2px) rotate(45deg); }
+#clock-weather { display: none; } /* kdong: 날씨 글은 뺌(하늘 연출은 그대로) */
+#clock-time { font-variant-numeric: tabular-nums; }

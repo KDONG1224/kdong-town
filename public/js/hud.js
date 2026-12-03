@@ -276,7 +276,7 @@ export class Hud {
   // ---------- 时钟、날씨、예약 ----------
   setClock(now) {
     const p = localParts(now);
-    $('clock-time').textContent = `${p.hh}:${p.mm}`;
+    $('clock-time').textContent = `${p.hh}:${p.mm}:${p.ss}`; // kdong: 초까지
     $('clock-date').textContent = `${p.month}월 ${p.day}일 (${p.week})`;
   }
 
