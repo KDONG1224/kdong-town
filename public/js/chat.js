@@ -38,7 +38,7 @@ function body(text, isBot) {
 }
 
 const took = (ms) => !ms ? '' : ms < 1000 ? `${(ms / 1000).toFixed(1)}s` : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
-const tag = (via) => (via ? `<span class="src ${via === '디스코드' ? 'dc' : 'town'}">${via}</span>` : ''); // 출처 태그
+const tag = (via) => (via ? `<span class="src ${via === '디스코드' ? 'dc' : 'town'}">${via === '디스코드' ? 'DISCORD' : 'TOWN'}</span>` : ''); // 출처 태그
 const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
