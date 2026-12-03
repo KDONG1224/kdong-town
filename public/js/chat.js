@@ -205,7 +205,7 @@ export class Chat {
 
   async load(scroll) {
     const s = this.latest(this.project), p = this.project;
-    if (!s) { this.log.innerHTML = '<div class="chat-empty">최근 대화가 없어요. 지시를 보내면 여기서 이어져요.</div>'; return; }
+    if (!s) { if (this.sessions.length) this.log.innerHTML = '<div class="chat-empty">최근 대화가 없어요. 지시를 보내면 여기서 이어져요.</div>'; return; } // kdong: 상태를 아직 못 받았으면 '불러오는 중' 유지
     let r, ev = [];
     try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=60`)).json(); } catch { return; }
     const first = (r.messages || []).find((m) => m.ts)?.ts || Date.now() - 3600e3;
