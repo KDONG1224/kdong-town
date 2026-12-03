@@ -621,3 +621,6 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .zone-stats .agent-cards { display: block; padding: 0 14px 8px; }
 .zone-row { display: grid; grid-template-columns: 1fr 52px 44px 56px; gap: 6px; font-size: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; cursor: pointer; }
 .zone-row span:not(:first-child) { text-align: right; color: var(--muted); }
+
+/* kdong: 모바일 입력 — 16px 아래면 iOS 가 확대함, 엔터는 줄바꿈 */
+@media (pointer: coarse) { .chat-input textarea { font-size: 16px; max-height: 160px; } }

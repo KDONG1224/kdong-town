@@ -25,7 +25,13 @@ async function promptText(sess) {
 
 async function type(sess, text) {
   // -l 로 글자 그대로 넣고 Enter 는 따로. 붙여넣기 감지로 Enter 가 줄바꿈이 되는 걸 피하려 잠깐 쉰다
-  await run('tmux', ['send-keys', '-t', sess, '-l', `[KDONG Town 지시] ${text}`]);
+  await run('tmux', ['send-keys', '-t', sess, '-l', '[KDONG Town 지시] ']);
+  // kdong: 본문은 bracketed paste 로 넣어야 줄바꿈이 Enter(전송)로 안 먹힌다
+  await new Promise((res, rej) => {
+    const p = execFile('tmux', ['load-buffer', '-b', 'town', '-'], (e) => (e ? rej(e) : res()));
+    p.stdin.end(text);
+  });
+  await run('tmux', ['paste-buffer', '-p', '-d', '-b', 'town', '-t', sess]);
   await new Promise((r) => setTimeout(r, 400));
   await run('tmux', ['send-keys', '-t', sess, 'Enter']);
 }
@@ -52,7 +58,7 @@ export async function sendCommand(req, body, isBusy = () => false) {
   if (who !== OWNER) return { status: 403, error: '지휘는 KDONG 계정의 Tailscale 접속에서만 됩니다' };
   const project = String(body.project || '');
   if (!BOT_NAME[project]) return { status: 400, error: '모르는 봇' };
-  const text = String(body.text || '').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '').trim();
+  const text = String(body.text || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '').trim();
   if (!text) return { status: 400, error: '내용이 비었어요' };
   if (text.length > MAX) return { status: 400, error: `${MAX}자까지` };
   const sess = project.replace(/-agent$/, '');

@@ -65,7 +65,7 @@ export class Chat {
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
-      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
+      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
     document.body.appendChild(el);
     // 왼쪽 가장자리를 끌어 가로 크기 조절(기기에 기억)
     const grip = document.createElement('div');
@@ -122,7 +122,7 @@ export class Chat {
     this.openActs = new Set();
     this.log.addEventListener('click', (e) => { const a = e.target.closest('[data-acts] > button'); if (!a) return; const k = a.parentElement.dataset.acts; this.openActs.has(k) ? this.openActs.delete(k) : this.openActs.add(k); this.load(false); });
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
-    this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } });
+    this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); this.send(); } });
     this.input.addEventListener('input', () => { this.input.style.height = 'auto'; this.input.style.height = `${Math.min(120, this.input.scrollHeight)}px`; });
   }
 
