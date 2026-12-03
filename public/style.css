@@ -624,3 +624,12 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 
 /* kdong: 모바일 입력 — 16px 아래면 iOS 가 확대함, 엔터는 줄바꿈 */
 @media (pointer: coarse) { .chat-input textarea { font-size: 16px; max-height: 160px; } }
+@media (max-width: 900px) {
+  .stats { top: calc(12px + env(safe-area-inset-top)); }
+  .stat { flex: none; }
+  .toolbar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 700px) {
+  .chat-panel header { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .chat-input { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+}

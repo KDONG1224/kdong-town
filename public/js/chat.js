@@ -84,7 +84,7 @@ export class Chat {
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
     // 햄버거: 봇 목록 열고 닫기(기기에 기억)
-    try { if (localStorage.getItem('kdong:chatNav') === '0') el.classList.add('nav-closed'); } catch {}
+    try { const v = localStorage.getItem('kdong:chatNav'); if (v === '0' || (v === null && matchMedia('(max-width: 700px)').matches)) el.classList.add('nav-closed'); } catch {} // kdong: 폰에선 봇 목록 접힌 채 시작
     el.querySelector('[data-nav]').onclick = () => { el.classList.toggle('nav-closed'); try { localStorage.setItem('kdong:chatNav', el.classList.contains('nav-closed') ? '0' : '1'); } catch {} };
     el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).map((G) => `<div class="grp">${esc(G.name)}</div>` + G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i><span>${esc(BOT_NAME[b] || b)}</span></button>`).join('')).join('');
     el.querySelector('.chat-bots').addEventListener('click', (e) => { const b = e.target.closest('[data-bot]'); if (b) this.select(b.dataset.bot); });
@@ -128,7 +128,7 @@ export class Chat {
 
   get open_() { return !this.el.hidden; }
   remember() { try { localStorage.setItem('kdong:chat', JSON.stringify({ open: this.open_, project: this.project })); } catch {} }
-  open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); this.input.focus(); }
+  open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); if (!matchMedia('(pointer: coarse)').matches) this.input.focus(); } // kdong: 폰은 키보드가 화면을 덮어서 자동 포커스 안 함
   close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); clearInterval(this.tick); this.remember(); }
   toggle() { this.open_ ? this.close() : this.open(); }
 

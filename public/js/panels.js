@@ -23,7 +23,7 @@ export class PanelControls {
         event.stopPropagation();
         this.set(root.id, !root.classList.contains('is-collapsed'));
       });
-      this.set(root.id, saved[root.id] === true, false);
+      this.set(root.id, saved[root.id] ?? (root.id === 'left' && matchMedia('(max-width: 900px)').matches), false); // kdong: 폰에선 세션 바 접힌 채 시작
     }
     document.addEventListener('panel-expand', (event) => this.set(event.detail, false));
   }
