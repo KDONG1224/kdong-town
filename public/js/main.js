@@ -402,7 +402,8 @@ async function switchMode(toDemo, action = 'start') {
     loadSchedule();
     stream = connect({
       onState: (s) => { if (epoch === modeEpoch) onState(s); },
-      onEvent: (e) => { if (epoch === modeEpoch) onEvent(e); },
+      onEvent: (e) => { if (epoch === modeEpoch) { onEvent(e); chat?.onEvent(e); } },
+      onCommand: (c) => chat?.onCommand(c),
       onStatus: (ok) => { if (epoch === modeEpoch) hud.setLive(ok); },
       onCollaboration: () => collaboration.refresh(),
     });

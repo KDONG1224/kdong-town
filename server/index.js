@@ -1,5 +1,5 @@
 import { GROUPS } from './groups.js';
-import { sendCommand, queued } from './command.js';
+import { sendCommand, queued, setOnQueue } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -57,6 +57,7 @@ const clients = new Map(); // response -> 是否为演示数据流
 const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
 const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
 store.listeners.add((ev) => broadcast('event', ev));
+setOnQueue((project) => broadcast('command', { project })); // kdong: 채팅 대기 지시 갱신
 demo.listeners.add((ev) => broadcast('event', ev, true));
 setInterval(() => {
   if (!clients.size) return;

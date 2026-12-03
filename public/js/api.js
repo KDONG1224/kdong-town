@@ -26,11 +26,12 @@ export async function postJSON(url, body) {
 }
 
 /** 连上 /api/stream；断켜기후탐색器会自动重连 */
-export function connect({ onState, onEvent, onStatus, onCollaboration }) {
+export function connect({ onState, onEvent, onStatus, onCollaboration, onCommand }) {
   const at = generation;
   const es = new EventSource(apiURL('/api/stream'));
   es.addEventListener('state', (e) => { if (at === generation) { onStatus?.(true); onState(JSON.parse(e.data)); } });
   es.addEventListener('event', (e) => { if (at === generation) onEvent(JSON.parse(e.data)); });
+  es.addEventListener('command', (e) => { if (at === generation) onCommand?.(JSON.parse(e.data)); });
   es.addEventListener('collaboration', () => { if (at === generation) onCollaboration?.(); });
   es.onopen = () => onStatus?.(true);
   es.onerror = () => onStatus?.(false);

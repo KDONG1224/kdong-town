@@ -10,6 +10,8 @@ const OWNER = process.env.TOWN_OWNER || 'gkfl8807@gmail.com';
 const MAX = 2000;
 
 const queue = new Map(); // 봇(tmux) → 아직 못 넣은 지시들
+let onQueue = () => {};
+export const setOnQueue = (fn) => { onQueue = fn; }; // kdong: 대기열이 바뀌면 SSE 로 알림
 let ticking = null;
 
 async function promptText(sess) {
@@ -37,7 +39,9 @@ async function flush(isBusy) {
       const left = await promptText(sess);
       if (left.includes('[KDONG Town 지시]')) continue; // 앞 지시가 아직 입력창에 있다
       if (left) for (let i = 0; i < 3; i++) await run('tmux', ['send-keys', '-t', sess, 'C-e', 'C-u']); // 쓰다 만 찌꺼기
-      await type(sess, list.shift().text);
+      const q = list.shift();
+      await type(sess, q.text);
+      onQueue(q.project);
     } catch { queue.delete(sess); }
   }
   if (![...queue.values()].some((l) => l.length)) { clearInterval(ticking); ticking = null; }
@@ -55,6 +59,7 @@ export async function sendCommand(req, body, isBusy = () => false) {
   try { await run('tmux', ['has-session', '-t', sess]); } catch (e) { return { status: 500, error: `tmux ${sess} 없음` }; }
   // ponytail: 줄 세우기는 메모리에만. 타운 서버가 재시작되면 못 넣은 지시는 사라진다
   (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text, ts: Date.now() });
+  onQueue(project);
   const waiting = queue.get(sess).length > 1 || isBusy(project);
   await flush(isBusy);
   if (queue.get(sess)?.length) ticking ||= setInterval(() => flush(isBusy), 2000);

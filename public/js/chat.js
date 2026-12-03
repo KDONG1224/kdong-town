@@ -130,11 +130,19 @@ export class Chat {
   get open_() { return !this.el.hidden; }
   remember() { try { localStorage.setItem('kdong:chat', JSON.stringify({ open: this.open_, project: this.project })); } catch {} }
   open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); this.input.focus(); }
-  close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); this.remember(); }
+  close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); clearInterval(this.tick); this.remember(); }
   toggle() { this.open_ ? this.close() : this.open(); }
 
+  /** SSE 로 온 것이 지금 방과 관계있으면 곧 다시 읽는다(여러 개가 몰려도 한 번만) */
+  soon() { if (!this.open_ || this.soonT) return; this.soonT = setTimeout(() => { this.soonT = 0; this.load(false); }, 250); }
+  onEvent(e) { if (e?.project === this.project) this.soon(); }
+  onCommand(c) { if (c?.project === this.project) this.soon(); }
+
   setState(s) {
+    const prev = this.latest(this.project);
     this.sessions = s.sessions || [];
+    const cur = this.latest(this.project);
+    if (cur && (!prev || cur.id !== prev.id || cur.lastActivity !== prev.lastActivity || cur.status !== prev.status)) this.soon();
     for (const b of this.el.querySelectorAll('[data-bot]')) {
       const st = this.statusOf(b.dataset.bot);
       b.querySelector('i').style.background = STATUS[st]?.color || '#c2c6cc';
@@ -159,7 +167,15 @@ export class Chat {
     this.log.innerHTML = '<div class="chat-empty">불러오는 중…</div>';
     this.load(true);
     clearInterval(this.timer);
-    this.timer = setInterval(() => this.load(false), 3000); // ponytail: 열려 있는 동안 3초 폴링, SSE 붙일 일 생기면 교체
+    // 갱신은 SSE(봇 이벤트·상태·대기열)로 바로바로. 20초 폴링은 혹시 놓친 것 대비
+    this.timer = setInterval(() => this.load(false), 20000);
+    // 진행 표시의 경과 시간은 1초마다(화면 그 부분만)
+    clearInterval(this.tick);
+    this.tick = setInterval(() => {
+      if (!this.typingEl || !this.typingS) return;
+      const cur = this.latest(this.project) || this.typingS, ty = this.typing(cur);
+      if (ty !== this.lastTyping) { this.typingEl.innerHTML = ty; this.lastTyping = ty; }
+    }, 1000);
   }
 
   async load(scroll) {
@@ -221,6 +237,7 @@ export class Chat {
       cur ? cur.replaceWith(el) : this.rowsEl.appendChild(el);
     });
     while (kids.length > parts.length) kids[kids.length - 1].remove();
+    this.typingS = s;
     const ty = this.typing(s);
     if (ty !== this.lastTyping) { this.typingEl.innerHTML = ty; this.lastTyping = ty; }
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;
