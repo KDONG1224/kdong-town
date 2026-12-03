@@ -170,7 +170,7 @@ export class Hud {
 
   // ---------- 快照 ----------
   resetView() {
-    this.closeDrawer();
+    this.closeDrawer(false); // kdong: 모드 전환으로 닫힐 땐 '열려 있었음'을 지우지 않음
     this.sid = null;
     this.detail = null;
     this.errorTarget = null;
@@ -309,6 +309,7 @@ export class Hud {
   openTab(tab) {
     if (tab === 'detail' && !this.sid) tab = 'report';
     this.tab = tab;
+    try { localStorage.setItem('kdong:drawer', tab); } catch {} // kdong: 새로고침해도 열린 채로
     $('drawer').hidden = false;
     document.dispatchEvent(new CustomEvent('panel-expand', { detail: 'drawer' }));
     document.body.classList.add('drawer-open');
@@ -324,8 +325,9 @@ export class Hud {
     if (tab === 'agents') this.loadAgents();
   }
 
-  closeDrawer() {
+  closeDrawer(forget = true) {
     this.tab = null;
+    if (forget) try { localStorage.removeItem('kdong:drawer'); } catch {}
     clearInterval(this.timers.tab);
     $('drawer').hidden = true;
     document.body.classList.remove('drawer-open');

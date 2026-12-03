@@ -37,7 +37,7 @@ export class PanelControls {
     button.setAttribute('aria-expanded', String(!collapsed));
     button.setAttribute('aria-label', `${collapsed ? '펼치기' : '접기'}${root.dataset.panel}`);
     button.title = `${collapsed ? '펼치기' : '접기'}${root.dataset.panel}`;
-    icon.textContent = collapsed ? '＋' : '−';
+    icon.className = 'chev'; // kdong: −/＋ 대신 셰브런(CSS)
     if (collapsed && content.contains(document.activeElement)) button.focus({ preventScroll: true });
     if (id === 'drawer') document.body.classList.toggle('drawer-collapsed', collapsed);
     if (persist) {

@@ -921,7 +921,7 @@ function loop(now) {
 }
 setInterval(() => { if (!snap) hud.setClock(Date.now()); }, 1000);
 kick();
-switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
+switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').then(() => { try { const t = localStorage.getItem('kdong:drawer'); if (t) hud.openTab(t); } catch {} }) /* kdong: 오른쪽 패널 복원 */.catch((e) => hud.toast({ kind: 'error', title: '연결 실패', body: e.message }));
 
 // kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
 
