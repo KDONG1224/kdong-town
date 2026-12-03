@@ -142,6 +142,8 @@ export class Chat {
     try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=60`)).json(); } catch { return; }
     const first = (r.messages || []).find((m) => m.ts)?.ts || Date.now() - 3600e3;
     try { ev = await (await fetch(`/api/events?sid=${encodeURIComponent(s.id)}&since=${first}&limit=400`)).json(); } catch {}
+    let held = [];
+    try { held = await (await fetch(`/api/command/queue?project=${encodeURIComponent(p)}`)).json(); } catch {}
     if (p !== this.project) return;
     const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80;
     const items = [];
@@ -158,6 +160,10 @@ export class Chat {
     for (const e of Array.isArray(ev) ? ev : []) if (e.kind === 'toolEnd' && !/discord.*reply/i.test(e.tool || '')) items.push({ act: true, label: e.label || e.tool, detail: e.detail || '', errText: e.errorText || '', err: !!e.isError, sub: !!e.sub, ts: e.ts, dur: e.dur || 0 });
     items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
     this.pending = this.pending.filter((q) => Date.now() - q.ts < 60000 && !items.some((it) => it.me && it.text.replace(/\s*\(첨부: [^)]+\)\s*$/, '').endsWith(q.text)));
+    // 서버에 줄 서 있는 지시(새로고침해도 남는다). 같은 글의 '보내는 중'은 이걸로 대신한다
+    const heldTexts = new Set((Array.isArray(held) ? held : []).map((q) => q.text));
+    this.pending = this.pending.filter((q) => !heldTexts.has(q.text) && ![...heldTexts].some((t) => t.startsWith(q.text)));
+    for (const q of Array.isArray(held) ? held : []) items.push({ text: q.text.replace(/\s*\(첨부: [^)]+\)\s*$/, ''), ts: q.ts, me: true, wait: true, held: true, via: '타운' });
     for (const q of this.pending) items.push({ ...q, me: true, wait: true });
     // 연달은 작업 기록은 한 줄로 접는다
     const rows = [];
@@ -172,7 +178,7 @@ export class Chat {
         const head = `${it.acts.length > 1 ? `작업 ${it.acts.length}개` : '작업'}${span ? ` · ${took(span)}` : ''} · ${esc(tail.label)}${errs ? ` · <em>실패 ${errs}</em>` : ''}`;
         return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}" title="${esc([a.detail || a.label, a.errText].filter(Boolean).join('\n'))}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
       }
-      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
+      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
       return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
     });
     // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.

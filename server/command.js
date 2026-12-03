@@ -50,9 +50,15 @@ export async function sendCommand(req, body, isBusy = () => false) {
   const sess = project.replace(/-agent$/, '');
   try { await run('tmux', ['has-session', '-t', sess]); } catch (e) { return { status: 500, error: `tmux ${sess} 없음` }; }
   // ponytail: 줄 세우기는 메모리에만. 타운 서버가 재시작되면 못 넣은 지시는 사라진다
-  (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text });
+  (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text, ts: Date.now() });
   const waiting = queue.get(sess).length > 1 || isBusy(project);
   await flush(isBusy);
   if (queue.get(sess)?.length) ticking ||= setInterval(() => flush(isBusy), 2000);
   return { status: 200, ok: true, project, sess, queued: waiting && !!queue.get(sess)?.length };
+}
+
+/** kdong: 줄 서 있는 지시 목록(새로고침해도 채팅에 '대기 중'으로 보이게) */
+export function queued(project) {
+  const sess = String(project || '').replace(/-agent$/, '');
+  return (queue.get(sess) || []).map((q) => ({ text: q.text, ts: q.ts }));
 }

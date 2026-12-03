@@ -1,5 +1,5 @@
 import { GROUPS } from './groups.js';
-import { sendCommand } from './command.js';
+import { sendCommand, queued } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -174,6 +174,7 @@ const server = http.createServer(async (req, res) => {
       const before = Math.max(0, Math.floor(+url.searchParams.get('before') || 0));
       return json(res, await conversations.read(session, { limit, before }));
     }
+    if (p === '/api/command/queue') return json(res, queued(url.searchParams.get('project'))); // kdong: 대기 중 지시
     if (p === '/api/file') { // kdong: 채팅 첨부 보기
       if (!isOwner(req)) return json(res, { error: 'forbidden' }, 403);
       return serveUpload(res, url.searchParams.get('p'));
