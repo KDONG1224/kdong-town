@@ -687,7 +687,14 @@ syncPrefs();
 const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
 addEventListener('pointerdown', unlockAudio, { passive: true });
 // kdong: 알림 허용을 아직 안 물었으면 첫 클릭 때 묻는다(브라우저가 클릭 없이 묻는 걸 막음)
-addEventListener('pointerdown', () => { if ('Notification' in window && Notification.permission === 'default') alerts.requestNotify().then(setupPush); }, { once: true, passive: true });
+addEventListener('click', () => { if ('Notification' in window && Notification.permission === 'default' && !('PushManager' in window && /iPhone|iPad/.test(navigator.userAgent))) alerts.requestNotify().then(setupPush); }, { once: true });
+// kdong: 아이폰은 '버튼을 눌러서' 물어야만 허용 창이 뜬다 → 아직 안 물었으면 위에 '켜기' 버튼을 띄운다
+{
+  const ask = document.getElementById('push-ask');
+  if ('Notification' in window && 'PushManager' in window && Notification.permission === 'default' && sessionStorage.getItem('kdong:pushLater') !== '1') ask.hidden = false;
+  document.getElementById('push-on').onclick = async () => { ask.hidden = true; const ok = await alerts.requestNotify(); if (ok) setupPush(); else hud.toast({ kind: 'info', title: '알림이 허용되지 않았어요', body: '설정 → 알림 → Town 에서 켤 수 있어요' }); };
+  document.getElementById('push-later').onclick = () => { ask.hidden = true; try { sessionStorage.setItem('kdong:pushLater', '1'); } catch {} };
+}
 // kdong: 폰 푸시 — 서비스 워커 등록 후, 알림이 허용돼 있으면 구독을 서버에 알린다(Town 을 닫아도 알림이 오게)
 async function setupPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
