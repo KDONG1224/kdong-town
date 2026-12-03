@@ -10,6 +10,7 @@ import { Tailer } from './tail.js';
 import { ClaudeSource } from './claude.js';
 import { applyHook, ingest, AGENT_ID } from './hooks.js';
 import { listSchedules } from './schedule.js';
+import { publicKey, subscribe, watchPush } from './push.js';
 import { configFiles, readConfig, writeConfig, restartBot, scheduleDetail } from './admin.js';
 import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.js';
 import { getWeather } from './weather.js';
@@ -58,6 +59,7 @@ const clients = new Map(); // response -> 是否为演示数据流
 const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
 const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
 store.listeners.add((ev) => broadcast('event', ev));
+watchPush(store, conversations); // kdong: 폰 푸시
 const isBusy = (proj) => store.snapshot().sessions.some((x) => x.project === proj && x.status === 'working');
 resumeQueue(isBusy);
 setOnQueue((project) => broadcast('command', { project })); // kdong: 채팅 대기 지시 갱신
@@ -143,6 +145,10 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/agents' || p === '/api/agents/remove') {
         try { return json(res, p === '/api/agents' ? addAgent(store, body) : { ok: removeAgent(store, String(body.id || '')) }); } catch (e) { return json(res, { error: e.message }, 400); }
       }
+      if (p === '/api/push/subscribe') { // kdong: 폰 푸시 구독
+        if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+        const r = subscribe(body); return json(res, r, r.status);
+      }
       if (p.startsWith('/api/admin/')) { // kdong: 설정 파일 저장·봇 재시작
         if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
         const r = p === '/api/admin/file' ? writeConfig(body) : p === '/api/admin/restart' ? restartBot(String(body.project || '')) : { status: 404, error: 'not found' };
@@ -194,6 +200,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
     if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
+    if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);
     if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만
       if (!isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
       if (p === '/api/admin/files') return json(res, configFiles().map(({ id, label, project }) => ({ id, label, project })));

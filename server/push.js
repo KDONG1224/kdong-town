@@ -1,0 +1,66 @@
+// kdong: 폰 푸시 알림(Web Push). 타운에서 지시한 일이 끝났을 때 · 비정상 종료 · 오래 멈춤일 때만 보낸다.
+// 구독 정보와 VAPID 키는 저장소 밖 파일(.push.json, .vapid.json — gitignore)에 둔다.
+import fs from 'node:fs';
+import webpush from 'web-push';
+import { BOT_NAME } from './groups.js';
+
+const KEYS = new URL('../.vapid.json', import.meta.url);
+const SUBS = new URL('../.push.json', import.meta.url);
+const load = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+
+let vapid = load(KEYS, null);
+if (!vapid) { vapid = webpush.generateVAPIDKeys(); fs.writeFileSync(KEYS, JSON.stringify(vapid), { mode: 0o600 }); }
+webpush.setVapidDetails('mailto:town@localhost', vapid.publicKey, vapid.privateKey);
+let subs = load(SUBS, []);
+const save = () => fs.writeFileSync(SUBS, JSON.stringify(subs), { mode: 0o600 });
+
+export const publicKey = () => vapid.publicKey;
+
+export function subscribe(sub) {
+  if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return { status: 400, error: '구독 정보가 이상해요' };
+  const isNew = !subs.some((x) => x.endpoint === sub.endpoint);
+  subs = subs.filter((x) => x.endpoint !== sub.endpoint).concat({ endpoint: sub.endpoint, keys: sub.keys });
+  save();
+  // 처음 연결된 기기엔 확인용 알림 한 번
+  if (isNew) webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify({ title: 'KDONG Town', body: '이 기기로 알림이 연결됐어요', tag: 'hello', url: '/' })).catch(() => {});
+  return { status: 200, ok: true, count: subs.length };
+}
+
+// tag 는 페이지 안 알림(alerts.js 의 `${kind}:${sid}`)과 맞춰서, 둘 다 떠도 OS 가 하나로 합치게 한다
+async function send(title, body, project, tag) {
+  const payload = JSON.stringify({ title, body, url: project ? `/?bot=${encodeURIComponent(project)}` : '/', tag: tag || project || 'town' });
+  for (const s of [...subs]) {
+    try { await webpush.sendNotification(s, payload, { TTL: 3600 }); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { subs = subs.filter((x) => x !== s); save(); } } // 만료된 구독 정리
+  }
+}
+
+const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+
+/** store 이벤트·상태를 보고 알림 */
+export function watchPush(store, conversations) {
+  store.listeners.add(async (ev) => {
+    if (ev.kind !== 'turnEnd' || !subs.length) return;
+    const s = store.sessions.get(ev.sid);
+    const name = BOT_NAME[ev.project];
+    if (!s || !name) return;
+    const prompt = String(s.turn?.prompt || '');
+    if (ev.reason !== 'done' && ev.reason !== 'interrupted') return send(`${name} · 비정상 종료`, clip(prompt.replace(/^\[KDONG Town 지시\]\s*/, ''), 80) || '확인이 필요해요', ev.project, `error:${ev.sid}`);
+    if (ev.reason !== 'done' || !prompt.startsWith('[KDONG Town 지시]')) return;
+    // 답 본문 첫머리를 같이 보여 준다
+    let reply = '';
+    try { const r = await conversations.read(s, { limit: 3 }); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant')?.text || ''; } catch {}
+    send(`${name} · 답 왔어요`, clip(reply, 120) || clip(prompt.replace(/^\[KDONG Town 지시\]\s*/, ''), 80), ev.project, `done:${ev.sid}`);
+  });
+  // 오래 멈춤(stalled)은 상태로만 알 수 있어 1분마다 본다. 같은 세션은 한 번만
+  const told = new Set();
+  setInterval(() => {
+    if (!subs.length) return;
+    for (const x of store.snapshot().sessions) {
+      if (x.status !== 'stalled') { told.delete(x.id); continue; }
+      if (told.has(x.id) || !BOT_NAME[x.project]) continue;
+      told.add(x.id);
+      send(`${BOT_NAME[x.project]} · 오래 멈춤`, '한동안 움직임이 없어요. 확인해 주세요', x.project, `stalled:${x.id}`);
+    }
+  }, 60e3);
+}

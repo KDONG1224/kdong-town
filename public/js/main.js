@@ -687,7 +687,27 @@ syncPrefs();
 const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
 addEventListener('pointerdown', unlockAudio, { passive: true });
 // kdong: 알림 허용을 아직 안 물었으면 첫 클릭 때 묻는다(브라우저가 클릭 없이 묻는 걸 막음)
-addEventListener('pointerdown', () => { if ('Notification' in window && Notification.permission === 'default') alerts.requestNotify(); }, { once: true, passive: true });
+addEventListener('pointerdown', () => { if ('Notification' in window && Notification.permission === 'default') alerts.requestNotify().then(setupPush); }, { once: true, passive: true });
+// kdong: 폰 푸시 — 서비스 워커 등록 후, 알림이 허용돼 있으면 구독을 서버에 알린다(Town 을 닫아도 알림이 오게)
+async function setupPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    if (Notification.permission !== 'granted') return;
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { key } = await (await fetch('/api/push/key')).json();
+      if (!key) return;
+      const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+    }
+    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sub) });
+  } catch (e) { console.warn('push', e); }
+}
+setupPush();
+// 알림을 눌러 이미 열린 창으로 돌아오면 그 봇 채팅을 연다
+navigator.serviceWorker?.addEventListener('message', (e) => { const b = e.data?.kind === 'open' && new URL(e.data.url, location.href).searchParams.get('bot'); if (b) chat.open(b); });
 addEventListener('keydown', unlockAudio);
 
 // ---------- 悬停与点击 ----------
@@ -944,5 +964,6 @@ function openCommand(project) { project ? chat.open(project) : chat.toggle(); }
 hud.onOpenBot = (bot) => chat.open(bot);
 // 새로고침해도 채팅이 열려 있던 그대로(보던 봇 방까지)
 try { const c = JSON.parse(localStorage.getItem('kdong:chat') || '{}'); if (c.open) chat.open(c.project); } catch {}
+{ const b = new URL(location.href).searchParams.get('bot'); if (b) { chat.open(b); history.replaceState(null, '', '/'); } } // kdong: 푸시 알림으로 열면 그 봇
 
 // kdong: 말줄임 툴팁은 tooltip.js 가 맡는다
