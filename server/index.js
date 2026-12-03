@@ -223,6 +223,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
     if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
     if (p === '/api/mcp') return isOwner(req) ? json(res, await mcpStatus()) : json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403); // kdong: 봇별 연결
+    if (p === '/api/push/click') { console.log('[push click]', new Date().toISOString(), url.searchParams.get('n'), url.searchParams.get('u')); return json(res, { ok: true }); } // kdong: 알림 누름 진단
     if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);
     if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만
       if (!isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);

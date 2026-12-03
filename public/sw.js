@@ -11,8 +11,11 @@ self.addEventListener('notificationclick', (e) => {
   const url = e.notification.data?.url || '/';
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    // 열린 창이 있으면 먼저 '이 봇 열어' 를 보내고 앞으로. 앞으로 못 가져오면 새로 연다
+    // 열린 창에 '이 봇 열어' — postMessage 와 BroadcastChannel 두 길로 보낸다(아이폰에서 한쪽이 안 닿는 경우 대비)
+    try { new BroadcastChannel('town').postMessage({ kind: 'open', url }); } catch {}
+    fetch(`/api/push/click?n=${all.length}&u=${encodeURIComponent(url)}`).catch(() => {}); // 진단용 기록
     for (const w of all) { try { w.postMessage({ kind: 'open', url }); await w.focus(); return; } catch {} }
+    if (all.length) return;
     await self.clients.openWindow(url);
   })());
 });
