@@ -55,7 +55,7 @@ export function watchPush(store, conversations) {
     // 답 본문 첫머리를 같이 보여 준다
     let reply = '';
     try { const r = await conversations.read(s, { limit: 3 }); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant')?.text || ''; } catch {}
-    send(`${name}`, clip(plain(reply), 140) || '답이 왔어요', ev.project, `done:${ev.sid}`);
+    send(`${name} 답장`, clip(plain(reply), 140) || clip(`시킨 일: ${prompt.replace(/^\[KDONG Town 지시\]\s*/, '')}`, 140), ev.project, `done:${ev.sid}`);
   });
   // 오래 멈춤(stalled)은 상태로만 알 수 있어 1분마다 본다. 같은 세션은 한 번만
   const told = new Set();

@@ -143,3 +143,9 @@ export function unread(project, sessions) {
   if (!(project in m)) { if (end) markSeen(project, end); return false; } // 처음 보는 기기면 지금까지는 읽은 걸로
   return end > m[project];
 }
+
+// kdong: 알림용 평문 — 마크다운 기호·첨부 표시를 걷어 낸다
+export const plainText = (t) => String(t || '')
+  .replace(/\[\[files:[^\]]*\]\]/g, '').replace(/```[\s\S]*?```/g, ' ')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|`/g, '')
+  .replace(/^\s{0,3}(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s?)/gm, '').replace(/\s+/g, ' ').trim();

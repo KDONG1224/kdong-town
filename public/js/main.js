@@ -18,7 +18,7 @@ import { GROUPS, BOT_NAME } from './groups.js';
 import { NpcSystem } from './npcs.js';
 import { Chat } from './chat.js';
 import './tooltip.js'; // kdong: shadcn 모양 공통 툴팁
-import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth, workVerb } from './util.js';
+import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth, workVerb, plainText } from './util.js';
 
 const prefs = loadPrefs();
 let demoMode = false, currentRun = 0, modeBusy = false, modeEpoch = 0, stream = null;
@@ -217,11 +217,16 @@ function notifySession(message) {
   } });
 }
 
-function notifyCompletion(session, at, reason) {
+// kdong: 알림은 '어느 봇이 뭐라고 답했는지' 보이게 — 제목은 봇 이름, 본문은 답 첫머리(없으면 내가 시킨 말)
+async function notifyCompletion(session, at, reason) {
   const abnormal = reason && reason !== 'done';
-  const who = AGENT[session.agent]?.name || session.agent;
-  const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} · ${reason === 'interrupted' ? '이번 턴 중단됨' : abnormal ? '이번 턴 비정상 종료' : '이번 턴 종료됨'}`,
-    body: `${displayTitle(session)} · 실행 요약을 보고 결과 확인 가능`, sid: session.id, dedupeKey: `turnEnd:${at}` });
+  const who = BOT_NAME[session.project] || AGENT[session.agent]?.name || session.agent;
+  const ask = String(session.lastPrompt || '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  let reply = '';
+  if (!abnormal) try { const r = await (await fetch(`/api/session/${encodeURIComponent(session.id)}/messages?limit=4`)).json(); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant' && (m.text || '').trim())?.text || ''; } catch {}
+  const body = abnormal ? (ask ? `시킨 일: ${ask}` : '확인이 필요해요') : plainText(reply) || (ask ? `시킨 일: ${ask}` : '답이 왔어요');
+  const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who} ${reason === 'interrupted' ? '· 중단됨' : abnormal ? '· 비정상 종료' : '답장'}`,
+    body: body.length > 140 ? `${body.slice(0, 139)}…` : body, sid: session.id, dedupeKey: `turnEnd:${at}` });
   if (sent && !abnormal) actors[session.agent]?.celebrate();
 }
 
@@ -361,7 +366,7 @@ function onState(s) {
       if (completedTurn(x, was)) notifyCompletion(x, x.lastTurnEndAt, x.lastTurnEndReason);
       if (was?.status === x.status && (x.status !== 'waiting' || was.guess === x.guess)) continue;
       const name = displayTitle(x);
-      const who = AGENT[x.agent]?.name || x.agent;
+      const who = BOT_NAME[x.project] || AGENT[x.agent]?.name || x.agent;
       if (x.status === 'waiting') {
         const info = stateInfo(x);
         notifySession({ kind: 'wait', title: `${who} · ${x.guess ? '대기 추정' : '대기 확인됨'}`, body: `${name} · ${x.reason || info.text} · ${info.advice}`, sid: x.id, guess: x.guess });
