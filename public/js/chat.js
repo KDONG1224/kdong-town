@@ -61,7 +61,7 @@ export class Chat {
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
     el.hidden = true;
-    el.innerHTML = `<header><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
+    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 열고 닫기" title="봇 목록"><span></span><span></span><span></span></button><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-title"></div>
       <div class="chat-log" aria-live="polite"></div>
@@ -84,6 +84,9 @@ export class Chat {
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
+    // 햄버거: 봇 목록 열고 닫기(기기에 기억)
+    try { if (localStorage.getItem('kdong:chatNav') === '0') el.classList.add('nav-closed'); } catch {}
+    el.querySelector('[data-nav]').onclick = () => { el.classList.toggle('nav-closed'); try { localStorage.setItem('kdong:chatNav', el.classList.contains('nav-closed') ? '0' : '1'); } catch {} };
     el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).map((G) => `<div class="grp">${esc(G.name)}</div>` + G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i><span>${esc(BOT_NAME[b] || b)}</span></button>`).join('')).join('');
     el.querySelector('.chat-bots').addEventListener('click', (e) => { const b = e.target.closest('[data-bot]'); if (b) this.select(b.dataset.bot); });
     // 첨부: + 버튼, 붙여넣기, 끌어놓기
