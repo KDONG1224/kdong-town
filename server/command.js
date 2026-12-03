@@ -13,8 +13,12 @@ const queue = new Map(); // 봇(tmux) → 아직 못 넣은 지시들
 let ticking = null;
 
 async function promptText(sess) {
-  const pane = (await run('tmux', ['capture-pane', '-pt', sess])).stdout.split('\n');
-  return ((pane.filter((l) => l.startsWith('❯')).pop() || '').replace(/^❯\s?/, '')).trim();
+  // -e 로 색 정보까지 받아서, 흐리게(ESC[2m) 그려진 글은 뺀다. Claude Code 가 입력창에 흐리게 띄우는 '추천 문장'은
+  // 실제 입력이 아니라서 지울 수도 없고 지울 필요도 없다(예전엔 이걸 남은 글로 오해했다)
+  const pane = (await run('tmux', ['capture-pane', '-ept', sess])).stdout.split('\n');
+  const line = pane.filter((l) => l.replace(/\x1b\[[0-9;]*m/g, '').startsWith('❯')).pop() || '';
+  const typed = line.replace(/\x1b\[2m[\s\S]*?(?=\x1b\[(?:0|22)?m)/g, '').replace(/\x1b\[[0-9;]*m/g, '');
+  return typed.replace(/^❯\s?/, '').trim();
 }
 
 async function type(sess, text) {
