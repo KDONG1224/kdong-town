@@ -700,3 +700,9 @@ body.night .pill.working { background: #ff8a3d; color: #fff; }
 .chat-panel .head-title { flex: 1; }
 /* kdong: 채팅이 열려 있으면 도구 바 '지휘'도 켜짐 표시 */
 body.chat-open .tb[data-act="command"] { color: var(--tb-on); background: color-mix(in srgb, var(--tb-on) 14%, transparent); }
+/* kdong: 폰 — 세션 바·알림 카드를 도구 바(홈 바 여백 포함) 위로 */
+@media (max-width: 900px) {
+  .left, .left.is-collapsed { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toasts, body.drawer-open .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .drawer { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
