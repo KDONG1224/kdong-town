@@ -717,13 +717,19 @@ export class District {
       const st = f.status;
       if (f.info) f.beacon.scale.setScalar(st === 'waiting' ? 1 + 0.35 * Math.sin(t * 6) : st === 'working' ? 2.2 + 0.6 * Math.sin(t * 5) : 1);
       if (f.fx) animateFx(f.fx, st === 'working' && !!f.info, t);
+      // kdong: 일하는 건물은 통통 숨쉬듯 들썩이고, 창이 깜빡인다
+      const busy = st === 'working' && !!f.info;
+      if (busy) { const k = Math.sin(t * 4 + f.group.position.x); f.group.scale.set(FACTORY_SCALE * (1 - 0.015 * k), FACTORY_SCALE * (1 + 0.035 * k), FACTORY_SCALE * (1 - 0.015 * k)); }
+      else if (f.group.scale.y !== FACTORY_SCALE) f.group.scale.setScalar(FACTORY_SCALE);
+      if (busy) { WIN_WORK.color.setHSL(0.11, 1, 0.68 + 0.12 * Math.sin(t * 9)); f.win.material = WIN_WORK; }
+      else if (f.win.material === WIN_WORK) f.win.material = f.info?.active ? this.world.winOn : this.world.winOff;
       const smoking = st === 'working';
       for (const p of f.puffs) {
         p.visible = smoking;
         if (!smoking) continue;
         const ph = (t * 0.35 + p.userData.phase) % 1;
         p.position.set(f.chimneyTop.x + ph * 0.8, f.chimneyTop.y + ph * 2.4, f.chimneyTop.z - ph * 0.3);
-        p.scale.setScalar(0.4 + ph * 1.1);
+        p.scale.setScalar(0.6 + ph * 1.8);
         p.material.opacity = 0.6 * (1 - ph);
         p.material.color.copy(this.world.shade);
       }
@@ -733,6 +739,8 @@ export class District {
 
 // kdong: 일하는 작업장 표시 — 바닥에 퍼지는 주황 물결 2겹 + 위로 솟는 빛기둥. 멀리서도 보이게
 const FX_COLOR = new THREE.Color('#ff8a3d');
+const FACTORY_SCALE = 1.35;
+const WIN_WORK = new THREE.MeshBasicMaterial({ color: '#ffe3a3', toneMapped: false }); // 일하는 중 깜빡이는 창
 const DOT = (() => { // 불티용 동그란 빛 점
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
@@ -832,6 +840,7 @@ export function makeWing(world, agent, meta) {
     const g = new THREE.Group();
     g.position.set(fx, 0, fz);
     g.rotation.y = K.rot;
+    g.scale.setScalar(FACTORY_SCALE); // kdong: 봇 건물을 더 크게
     const roof = MODELS[`roof${v}`].clone();
     roof.material = bakedMat(roof.material.map, '#9aa1a8');
     const win = MODELS[`win${v}`].clone();
