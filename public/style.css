@@ -571,9 +571,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-panel header { justify-content: flex-start; gap: 8px; }
 .chat-panel header [data-x] { margin-left: auto; }
 .chat-panel .burger { display: grid; gap: 3px; width: 30px; height: 30px; place-content: center; border: 0; border-radius: 6px; background: none; cursor: pointer; padding: 0; }
-.chat-panel .burger span { display: block; width: 16px; height: 2px; border-radius: 1px; background: #3c4250; transition: transform 0.15s, opacity 0.15s; }
-.chat-panel .burger:hover { background: rgba(60, 66, 80, 0.1); }
-.chat-panel.nav-closed .chat-bots { display: none; }
-.chat-panel:not(.nav-closed) .burger span:nth-child(1) { transform: translateY(5px) rotate(45deg); }
-.chat-panel:not(.nav-closed) .burger span:nth-child(2) { opacity: 0; }
-.chat-panel:not(.nav-closed) .burger span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+.chat-panel .burger svg { width: 18px; height: 18px; fill: none; stroke: #3c4250; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chat-panel .burger .i-open { display: none; }
+.chat-panel.nav-closed .burger .i-open { display: block; }
+.chat-panel.nav-closed .burger .i-close { display: none; }

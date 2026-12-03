@@ -61,7 +61,7 @@ export class Chat {
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
     el.hidden = true;
-    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 열고 닫기" title="봇 목록"><span></span><span></span><span></span></button><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
+    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-title"></div>
       <div class="chat-log" aria-live="polite"></div>
