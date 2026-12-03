@@ -930,6 +930,7 @@ chat = new Chat({ onSent: (project) => {
   if (D) npcs.dispatch(D, D.slots.indexOf(project));
 } });
 function openCommand(project) { project ? chat.open(project) : chat.toggle(); }
+hud.onOpenBot = (bot) => chat.open(bot);
 // 새로고침해도 채팅이 열려 있던 그대로(보던 봇 방까지)
 try { const c = JSON.parse(localStorage.getItem('kdong:chat') || '{}'); if (c.open) chat.open(c.project); } catch {}
 

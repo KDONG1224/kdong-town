@@ -1,4 +1,4 @@
-import { BOT_NAME } from './groups.js';
+import { BOT_NAME, GROUPS } from './groups.js';
 const pname = (p) => BOT_NAME[p] || p; // kdong: 폴더 이름 대신 한국어 봇 이름
 // 2D 패널：统计条、세션列表、右侧抽屉（상세 / 통계 / 예약 / 작업 보내기 / 이벤트）、도구 바、提示
 import { getJSON, postJSON } from './api.js';
@@ -83,6 +83,8 @@ export class Hud {
       if (action) this.onAction('demo', action.dataset.demoAction);
     });
     $('sessions').addEventListener('click', (e) => {
+      const bot = e.target.closest('[data-bot]'); // kdong: 봇 줄 → 그 봇 채팅방
+      if (bot) return this.onOpenBot?.(bot.dataset.bot);
       const row = e.target.closest('[data-sid]');
       if (row) return this.openDetail(row.dataset.sid);
       const g = e.target.closest('[data-project]');
@@ -212,41 +214,29 @@ export class Hud {
     this.renderAgents();
   }
 
+  /** kdong: 봇마다 한 줄 — 이름 · 상태, 아래에 지금 하는 일(일하는 중) 또는 마지막으로 받은 말. 누르면 그 봇 채팅방 */
   renderSessions() {
     if (!this.snap) return;
     const now = this.snap.now;
-    let list = this.snap.sessions;
-    if (this.filter?.project) list = list.filter((s) => s.project === this.filter.project);
-    if (this.filter?.agent) list = list.filter((s) => s.agent === this.filter.agent);
-    const hidden = this.showSleep ? 0 : list.filter((s) => s.status === 'sleep').length;
-    if (!this.showSleep) list = list.filter((s) => s.status !== 'sleep');
-    list = [...list].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
-
-    const attention = list.filter((s) => attentionInfo(s)).sort((a, b) => attentionInfo(a).rank - attentionInfo(b).rank || b.lastActivity - a.lastActivity);
-    const others = list.filter((s) => !attentionInfo(s));
-
-    const groups = new Map();
-    for (const s of others) {
-      if (!groups.has(s.project)) groups.set(s.project, []);
-      groups.get(s.project).push(s);
-    }
-    let html = this.attentionHtml(attention, list.filter((s) => s.status === 'waiting' && s.guess).length);
-    if (attention.length && others.length) html += '<div class="other-sessions">다른 세션</div>';
-    for (const [project, items] of groups) {
-      const top = items[0].status;
-      html += `<div class="group"><div class="group-head" data-project="${esc(project)}" title="이 프로젝트만 보기"><span class="sq" style="background:${STATUS[top].color}"></span><b>${esc(pname(project))}</b><em>${items.length}</em></div>`;
-      for (const s of items) {
-        const doing = s.status === 'waiting' ? esc(`${s.guess ? '대기 추정' : '대기 확인됨'} · ${s.reason || '터미널 안내 확인'}`) : s.current ? `→ ${esc(s.current.label || s.current.tool)}` : esc(s.lastPrompt || '');
-        html += `<div class="sess ${s.status}${s.id === this.sid && this.tab === 'detail' ? ' sel' : ''}" data-sid="${esc(s.id)}">
-          <span class="dot" style="background:${STATUS[s.status].color}"></span>
-          <div class="sess-main"><b>${esc(displayTitle(s))}</b><div class="sub">${agentTag(s.agent)}${doing} · ${fmtAgo(s.lastActivity, now)}</div></div>
-          ${s.status === 'waiting' ? `<span class="chip" style="--c:${STATUS.waiting.color}">${s.guess ? '대기 추정' : '대기 확인됨'}</span>` : sessionChip(s)}</div>`;
-      }
-      html += '</div>';
-    }
-    if (!list.length) html += `<div class="empty-tip">${this.filter ? '필터 조건에 맞는 세션 없음' : '활성 세션 없음.<br>Claude Code나 Codex로 작업을 시키면 여기가 북적여요.'}</div>`;
-    if (hidden) html += `<div class="hidden-tip">외 ${hidden} 개 잠듦/종료 세션</div>`;
-    this.put('sessions', html);
+    const RANK = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
+    const clean = (t) => String(t || '').replace(/<channel [^>]*>/g, '').replace(/<\/channel>/g, '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/\s+/g, ' ').trim();
+    const rows = Object.values(GROUPS).flatMap((G) => G.bots).map((bot, order) => {
+      const ss = this.snap.sessions.filter((x) => x.project === bot).sort((x, y) => y.lastActivity - x.lastActivity);
+      const st = ss.reduce((m, x) => ((RANK[x.status] ?? 9) < (RANK[m] ?? 9) ? x.status : m), 'sleep');
+      const s = ss[0];
+      const doing = !s ? '최근 7일 활동 없음'
+        : st === 'waiting' ? `답을 기다리는 중 · ${s.reason || '확인 필요'}`
+        : st === 'working' && s.current ? s.current.label || s.current.tool
+        : clean(s.lastPrompt) || '';
+      return { bot, order, st, s, doing };
+    }).filter((r) => this.showSleep || r.st !== 'sleep')
+      .sort((x, y) => (RANK[x.st] ?? 9) - (RANK[y.st] ?? 9) || x.order - y.order);
+    const hidden = Object.values(GROUPS).flatMap((G) => G.bots).length - rows.length;
+    const html = rows.map((r) => `<button type="button" class="bot-row ${r.st}" data-bot="${r.bot}">
+        <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}</span><span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>
+        <span class="doing">${esc(r.doing)}</span><span class="ago">${r.s ? fmtAgo(r.s.lastActivity, now) : ''}</span></button>`).join('')
+      + (hidden ? `<div class="hidden-tip">쉬는 봇 ${hidden}개 숨김 · 위 "잠듦 표시"로 보기</div>` : '');
+    this.put('sessions', html || '<div class="empty-tip">봇 없음</div>');
   }
 
   attentionHtml(list, suspected = 0) {
@@ -269,10 +259,8 @@ export class Hud {
       const cats = b.cats || {};
       const total = Object.values(cats).reduce((x, y) => x + y, 0) || 1;
       const bar = Object.keys(CAT).map((k) => (cats[k] ? `<i style="width:${(cats[k] / total) * 100}%;background:${CAT[k].color}" title="${CAT[k].name} ${cats[k]}"></i>` : '')).join('');
-      return `<div class="agent-card${this.filter?.agent === a ? ' sel' : ''}" data-agent="${a}" style="--c:${AGENT[a].color}">
-        <div class="top"><i></i>${esc(AGENT[a].name)}</div>
-        <div class="nums"><span>실행 중 <b>${live}</b></span><span>${this.demo ? '이번' : '오늘'} <b>${b.turns || 0}</b> 턴</span><span><b>${fmtNum(b.tokens)}</b> tok</span></div>
-        <div class="catbar">${bar}</div></div>`;
+      void bar; // kdong: 카드 대신 한 줄 표(구역 · 실행 중 · 오늘 턴 · 토큰)
+      return `<div class="zone-row${this.filter?.agent === a ? ' sel' : ''}" data-agent="${a}"><span>${esc(AGENT[a].name)}</span><span>${live ? `실행 ${live}` : ''}</span><span>${b.turns || 0}턴</span><span>${fmtNum(b.tokens)}</span></div>`;
     }).join(''));
   }
 
