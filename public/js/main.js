@@ -5,6 +5,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { World, loadTown, releaseTextures, T, addTownStatic, makeWing, fxUntil } from './world.js';
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
+import { AnimalSystem } from './animals.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
 import { CollaborationPanel } from './collaboration.js';
@@ -78,6 +79,7 @@ releaseTextures(renderer);
 const world = new World();
 if (T.town) addTownStatic(world); // kdong: 마을 전체를 한 판으로 구운 배치
 const npcs = new NpcSystem(world); // kdong: 상태를 보여 주는 NPC
+const animals = T.town ? new AnimalSystem(world, T.town.ponds || []) : null; // kdong: 돌아다니는 동물
 let chat = null; // kdong: 지휘 채팅(아래에서 만든다)
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
@@ -954,6 +956,7 @@ function loop(now) {
   for (const a of Object.values(actors)) if (shown(a.root)) a.update(dt, t, camera);
   parcels.update(dt, t);
   npcs.update(dt, t);
+  animals?.update(dt, t);
   renderer.render(world.scene, camera);
   labels.render(world.scene, camera);
   if (now - lastMap > 250) { lastMap = now; drawMinimap(); }
@@ -962,11 +965,11 @@ function loop(now) {
   const fast = tour || replay || tank || world.rain.visible || world.snow.visible || world.flash > 0 || parcels.moving() || npcs.moving() || Object.values(actors).some((a) => a.busy())
     || performance.now() < fxUntil || world.hq?.working || Object.values(world.districts).some((d) => d.factories.some((f) => f.status === 'working')); // kdong: 작업 효과는 부드럽게
   // 萤火虫只在别的东西需要重画时顺带动，夜里没动静也能完全停帧
-  const ambient = world.envMoving || Object.values(actors).some((a) => !a.calm())
+  const ambient = !!animals || world.envMoving || Object.values(actors).some((a) => !a.calm())
     || Object.values(world.districts).some((d) => d.factories.some((f) => f.status === 'working' || f.status === 'waiting'));
   if (hot) kick();
   else if (fast) timer = setTimeout(kick, 33);
-  else if (ambient) timer = setTimeout(kick, 83);
+  else if (ambient) timer = setTimeout(kick, 50); // kdong: 동물이 늘 움직여서 초당 20번
   else timer = setTimeout(drawMinimap, 300); // 停下전把미니맵补成最终位置
 }
 setInterval(() => hud.setClock(Date.now()), 1000); // kdong: 초가 흐르게 매초
