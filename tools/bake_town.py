@@ -1372,10 +1372,10 @@ def build_town(coll):
         z = -K_TW / 2 + 0.9
         while z < K_TW / 2 - 0.5:
             tx, tz = x + (rnd.random() - 0.5) * 1.3, z + (rnd.random() - 0.5) * 1.3
-            if rnd.random() >= 0.03 and not k_blocked(tx, tz, belts_world, 0.15):  # kdong: 빽빽하게
+            if rnd.random() >= 0.18 and not k_blocked(tx, tz, belts_world, 0.4):  # kdong: 적당히
                 trees.append((tx, tz, 0.75 + rnd.random() * 0.55, rnd.random()))
-            z += 1.45
-        x += 1.45
+            z += 1.7
+        x += 1.7
     b.done()
     info['trees'] = place_trees(coll, trees, rnd)
     info['lamps'] = [(lx + 0.42, 2.36, lz) for lx, lz in K_LAMPS]

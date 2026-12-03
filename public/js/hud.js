@@ -32,10 +32,10 @@ const ICONS = {
   command: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>',
   agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>',
 };
+// kdong: 필요한 것만. 회전·확대는 드래그·휠·핀치로, 날씨·낮밤은 자동, 감상 모드·음악·다시 보기는 뺐다
 const TOOLS = [
-  ['command', '지휘'], ['home', '전체 보기'], ['rotL', '좌회전'], ['rotR', '우회전'], ['zoomIn', '확대'], ['zoomOut', '축소'], '|',
-  ['labels', '이름표'], ['tour', '둘러보기'], ['tank', '어항'], ['weather', '날씨'], ['time', '낮/밤'], ['quality', '화질'], '|',
-  ['music', '음악: 끔'], ['sound', '알림음: 끔'], ['audio', '음량'], ['notify', '알림'], ['replay', '다시 보기'], ['report', '통계'], ['panel', '패널'],
+  ['command', '지휘'], ['home', '전체 보기'], '|',
+  ['labels', '이름표'], ['notify', '알림'], ['report', '통계'], ['panel', '패널'],
 ];
 
 const agentTag = (a) => `<span class="ag" style="--c:${AGENT[a]?.color || '#888'}">${esc(AGENT[a]?.name || a)}</span>`;

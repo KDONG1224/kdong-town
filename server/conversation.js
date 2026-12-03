@@ -23,8 +23,14 @@ export function publicMessages(agent, rec) {
     return [];
   }
   if (agent !== 'codex') { // kdong: 구역 id 가 agent 라 codex 외엔 전부 Claude 로그
-    if (!['user', 'assistant'].includes(rec.type) || rec.isMeta || rec.isCompactSummary || rec.isSidechain || rec.message?.role === 'system' || rec.message?.role === 'developer') return [];
-    return [{ role: rec.type, text: textOf(rec.message?.content), ts, source: 'claude', sourceId: rec.uuid }];
+    const channelMsg = rec.type === 'user' && rec.origin?.kind === 'channel'; // kdong: 디스코드 메시지는 isMeta 로 들어온다
+    if (!['user', 'assistant'].includes(rec.type) || (rec.isMeta && !channelMsg) || rec.isCompactSummary || rec.isSidechain || rec.message?.role === 'system' || rec.message?.role === 'developer') return [];
+    const out = [{ role: rec.type, text: textOf(rec.message?.content), ts, source: 'claude', sourceId: rec.uuid }];
+    // kdong: 봇이 디스코드로 보낸 답(reply 도구 입력)도 대화로 보여 준다
+    const blocks = Array.isArray(rec.message?.content) ? rec.message.content : [];
+    for (const b of blocks) if (rec.type === 'assistant' && b?.type === 'tool_use' && /discord.*__reply$/.test(b.name || '') && typeof b.input?.text === 'string')
+      out.push({ role: 'assistant', text: b.input.text, ts, source: 'claude', sourceId: `${rec.uuid}:${b.id}`, kind: 'discord' });
+    return out;
   }
   return [];
 }
@@ -55,7 +61,7 @@ export class MessageBuffer {
       if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value);
     }
     const stored = text.slice(0, this.maxMessageChars).replace(/[\uD800-\uDBFF]$/, '');
-    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: raw.kind === 'commentary' ? 'commentary' : 'message', truncated: stored.length < text.length, source: raw.source });
+    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: raw.kind === 'commentary' || raw.kind === 'discord' ? raw.kind : 'message', truncated: stored.length < text.length, source: raw.source });
     this.chars += stored.length;
     while (this.messages.length > this.maxMessages || this.chars > this.maxChars) {
       this.chars -= this.messages.shift().text.length;

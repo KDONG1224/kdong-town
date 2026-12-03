@@ -16,6 +16,7 @@ import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
 import { GROUPS, BOT_NAME } from './groups.js';
 import { NpcSystem } from './npcs.js';
+import { Chat } from './chat.js';
 import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth } from './util.js';
 
 const prefs = loadPrefs();
@@ -57,9 +58,9 @@ controls.maxPolarAngle = 1.1; // kdong: 너무 눕혀 보지 않게
 controls.minDistance = 30;
 // kdong: 확대·이동 범위 제한. 좁은(세로) 화면은 더 멀리까지 허용
 const narrow = () => Math.max(1, 1.6 / camera.aspect) ** 0.7;
-const fitMax = () => (controls.maxDistance = 215 * narrow()); // kdong: 마을 전체가 겨우 들어오는 정도까지만
+const fitMax = () => (controls.maxDistance = 190 * narrow()); // kdong: 마을 전체가 겨우 들어오는 정도까지만
 fitMax();
-const PAN_LIMIT = { x: 55, z: 55 };
+const PAN_LIMIT = { x: 38, z: 38 }; // kdong: 마을 안에서만
 controls.addEventListener('change', () => {
   const t = controls.target;
   const d = new THREE.Vector3(clamp(t.x, -PAN_LIMIT.x, PAN_LIMIT.x) - t.x, 0, clamp(t.z, -PAN_LIMIT.z, PAN_LIMIT.z) - t.z);
@@ -76,6 +77,7 @@ releaseTextures(renderer);
 const world = new World();
 if (T.town) addTownStatic(world); // kdong: 마을 전체를 한 판으로 구운 배치
 const npcs = new NpcSystem(world); // kdong: 상태를 보여 주는 NPC
+let chat = null; // kdong: 지휘 채팅(아래에서 만든다)
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
 
@@ -331,6 +333,7 @@ function onState(s) {
     world.hq.el.querySelector('span').textContent = STATUS[actors.hq.state]?.text || '지휘';
   }
   npcs.sync(s.sessions);
+  chat?.setState(s);
   if (!replay) parcels.reconcile(s.sessions);
   alerts.badge(s.sessions.filter((x) => x.status === 'waiting' && !x.guess).length);
   if (newDemoRun && s.demo.sid) {
@@ -464,7 +467,7 @@ function zoom(f) {
 }
 // 全景：把所有街区框进画面
 function home(instant = false) {
-  const ps = T.town ? [[-1, -1], [1, 1]].map(([a, b]) => new THREE.Vector3(a * T.town.tw * 0.36, 0, b * T.town.tw * 0.36)) : Object.values(world.districts).map((d) => d.group.position);
+  const ps = T.town ? [[-1, -1], [1, 1]].map(([a, b]) => new THREE.Vector3(a * T.town.tw * 0.32, 0, b * T.town.tw * 0.32)) : Object.values(world.districts).map((d) => d.group.position);
   if (!ps.length) ps.push(new THREE.Vector3());
   const box = new THREE.Box3().setFromPoints(ps);
   const c = box.getCenter(new THREE.Vector3());
@@ -919,34 +922,9 @@ switchMode(new URL(location.href).searchParams.get('demo') === '1', 'ensure').ca
 // kdong: 폰처럼 좁은 화면은 처음 열 때도 전경을 다시 맞춘다
 window.__town = { camera, controls }; // kdong: 디버그(서버 캡처용)
 
-// ---------- kdong: 지휘 — 본부에서 봇에게 지시 ----------
-const cmdBox = document.createElement('div');
-cmdBox.className = 'card command-box';
-cmdBox.hidden = true;
-cmdBox.innerHTML = `<header><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
-  <label>받을 봇<select data-bot></select></label>
-  <label>지시<textarea data-text rows="4" maxlength="2000" placeholder="예: 오늘 공고 새로 나온 거 있는지 확인해줘"></textarea></label>
-  <div class="row"><span data-msg></span><button class="btn primary" data-send>보내기</button></div>`;
-document.body.appendChild(cmdBox);
-const cmdSel = cmdBox.querySelector('[data-bot]');
-cmdSel.innerHTML = Object.entries(GROUPS).flatMap(([g, G]) => G.bots.map((b) => `<option value="${b}" data-group="${g}">${G.name} · ${BOT_NAME[b] || b}</option>`)).join('');
-function openCommand(project) {
-  if (project && BOT_NAME[project]) cmdSel.value = project;
-  cmdBox.hidden = false;
-  cmdBox.querySelector('[data-msg]').textContent = '';
-  cmdBox.querySelector('[data-text]').focus();
-}
-cmdBox.querySelector('[data-x]').onclick = () => { cmdBox.hidden = true; };
-cmdBox.querySelector('[data-send]').onclick = async () => {
-  const text = cmdBox.querySelector('[data-text]').value.trim(), project = cmdSel.value, msg = cmdBox.querySelector('[data-msg]');
-  if (!text) { msg.textContent = '지시를 써 주세요'; return; }
-  msg.textContent = '보내는 중…';
-  try {
-    const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text }) })).json();
-    if (!r.ok) { msg.textContent = r.error || '실패'; return; }
-    msg.textContent = `${BOT_NAME[project]}에게 보냈어요. 답은 그 건물 대화에서 보여요`;
-    cmdBox.querySelector('[data-text]').value = '';
-    const g = cmdSel.selectedOptions[0].dataset.group, D = world.districts[g];
-    if (D) npcs.dispatch(D, D.slots.indexOf(project));
-  } catch (e) { msg.textContent = e.message; }
-};
+// ---------- kdong: 지휘 — 오른쪽 채팅 패널 ----------
+chat = new Chat({ onSent: (project) => {
+  const g = Object.keys(GROUPS).find((k) => GROUPS[k].bots.includes(project)), D = world.districts[g];
+  if (D) npcs.dispatch(D, D.slots.indexOf(project));
+} });
+function openCommand(project) { project ? chat.open(project) : chat.toggle(); }

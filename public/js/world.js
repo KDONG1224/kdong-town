@@ -317,7 +317,7 @@ export class World {
         const pick = r(), size = r(), ry = (r() - 0.5) * 0.8, tall = r(), keep = r();
         if (Math.hypot(x - cx, z - cz) > radius) continue;
         // 林子有疏有密：大部분地方是稀疏的树，起伏最低的地方才是林间空地
-        const dens = 0.95; // kdong: 바깥 숲도 빈틈없이 (원래 노이즈로 빈터를 냄)
+        const dens = 0.6; // kdong: 적당히(원래 노이즈로 빈터를 냄)
         if (keep > dens) continue;
         if (ds.some((o) => Math.abs(x - o.x) < o.W && Math.abs(z - o.z) < o.D)) continue;
         if (this.townHalf ? Math.abs(x) < this.townHalf && Math.abs(z) < this.townHalf : this.hq && this.hq.blocked(x, z)) continue; // kdong: 마을 안은 구운 나무
