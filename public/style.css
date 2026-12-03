@@ -586,3 +586,5 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .img-viewer .prev { left: 16px; } .img-viewer .next { right: 16px; }
 .img-viewer.single .nav { display: none; }
 .img-viewer .cnt { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; opacity: 0.8; }
+.chat-panel.nav-closed .chat-bots { display: none; }
+.chat-panel .burger:hover { background: rgba(60, 66, 80, 0.1); }

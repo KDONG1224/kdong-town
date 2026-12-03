@@ -128,8 +128,9 @@ export class Chat {
   }
 
   get open_() { return !this.el.hidden; }
+  remember() { try { localStorage.setItem('kdong:chat', JSON.stringify({ open: this.open_, project: this.project })); } catch {} }
   open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); this.input.focus(); }
-  close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); }
+  close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); this.remember(); }
   toggle() { this.open_ ? this.close() : this.open(); }
 
   setState(s) {
@@ -151,6 +152,7 @@ export class Chat {
   select(p) {
     this.project = p;
     this.pending = [];
+    this.remember();
     for (const b of this.el.querySelectorAll('[data-bot]')) b.classList.toggle('on', b.dataset.bot === p);
     this.el.querySelector(`[data-bot="${p}"]`)?.scrollIntoView({ block: 'nearest' });
     this.title();
