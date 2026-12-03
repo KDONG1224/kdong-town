@@ -928,3 +928,13 @@ chat = new Chat({ onSent: (project) => {
   if (D) npcs.dispatch(D, D.slots.indexOf(project));
 } });
 function openCommand(project) { project ? chat.open(project) : chat.toggle(); }
+
+// kdong: 말줄임(…)으로 잘린 글은 마우스를 올리면 전체 글을 툴팁으로 보여 준다(화면 전체 공통)
+document.addEventListener('mouseover', (e) => {
+  for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth + 1) continue;
+    if (getComputedStyle(el).textOverflow !== 'ellipsis') continue;
+    if (!el.title || el.dataset.autoTitle) { el.title = el.innerText.trim(); el.dataset.autoTitle = '1'; }
+    break;
+  }
+}, { passive: true });
