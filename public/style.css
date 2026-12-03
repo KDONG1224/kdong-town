@@ -474,9 +474,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.bot .md .h { font-size: 14px; margin-top: 2px; }
 .msg.bot .md a { color: #2563c9; }
 .msg.bot { max-width: 88%; }
-.chat-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; touch-action: none; }
-.chat-grip:hover { background: rgba(60, 66, 80, 0.15); }
-@media (max-width: 700px) { .chat-grip { display: none; } .chat-panel { width: auto !important; } }
+
 @media (max-width: 700px) { .chat-panel { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; } }
 /* kdong: 채팅 첨부·작업 기록·진행 표시 */
 .msg .att { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
@@ -543,10 +541,6 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-panel .chat-bots button.on { background: #3c4250; color: #fff; }
 @media (max-width: 700px) { .chat-panel .chat-bots { width: 84px; } }
 /* 크기 조절 손잡이: 가장자리 전체를 칠하지 않고 가운데 작은 막대만 */
-.chat-grip { width: 10px; z-index: 2; }
-.chat-grip:hover { background: none; }
-.chat-grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: rgba(60, 66, 80, 0.25); }
-.chat-grip:hover::after { background: rgba(60, 66, 80, 0.55); }
 /* kdong: shadcn/ui Tooltip 모양 — bg-primary, text-xs, rounded-md, px-3 py-1.5, fade-in zoom-in-95 */
 .ui-tooltip { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 360px; padding: 6px 12px; border-radius: 6px; background: #18181b; color: #fafafa; font: 12px/1.45 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); opacity: 0; transition: opacity 0.12s ease, scale 0.12s ease; scale: 0.95; }
 .ui-tooltip[data-state="open"] { opacity: 1; scale: 1; }
@@ -643,3 +637,6 @@ button:focus:not(:focus-visible) { outline: none; }
   .pill i { width: 7px; height: 7px; }
   .hub-pill:not(.hq-pill) { display: none; } /* 중계소 이름표는 폰에서 숨김 — 봇 이름표가 덜 겹친다 */
 }
+@media (min-width: 701px) { .chat-panel header { cursor: move; user-select: none; } .chat-panel header button { cursor: pointer; } }
+@media (max-width: 700px) { .chat-panel { left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; right: 0 !important; bottom: 0 !important; } }
+.chat-panel.edge header, .chat-panel.edge header button { cursor: inherit; }

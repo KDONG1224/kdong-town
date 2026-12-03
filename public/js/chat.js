@@ -67,18 +67,37 @@ export class Chat {
       <div class="chat-files" hidden></div>
       <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
     document.body.appendChild(el);
-    // 왼쪽 가장자리를 끌어 가로 크기 조절(기기에 기억)
-    const grip = document.createElement('div');
-    grip.className = 'chat-grip';
-    el.appendChild(grip);
-    try { const w = +localStorage.getItem('kdong:chatW'); if (w) el.style.width = `${w}px`; } catch {}
-    grip.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); grip.setPointerCapture(e.pointerId);
-      const right = innerWidth - el.getBoundingClientRect().right;
-      const move = (ev) => { el.style.width = `${Math.max(300, Math.min(innerWidth - 120, innerWidth - right - ev.clientX))}px`; };
-      const up = () => { grip.removeEventListener('pointermove', move); try { localStorage.setItem('kdong:chatW', parseInt(el.style.width)); } catch {} };
-      grip.addEventListener('pointermove', move);
-      grip.addEventListener('pointerup', up, { once: true });
+    // kdong: 머리줄을 끌면 이동, 네 변·모서리를 끌면 크기 조절(PC만, 기기에 기억)
+    const pc = () => !matchMedia('(max-width: 700px)').matches;
+    const put = (b) => {
+      const w = Math.max(320, Math.min(innerWidth, b.w)), h = Math.max(300, Math.min(innerHeight, b.h));
+      Object.assign(el.style, { left: `${Math.max(0, Math.min(innerWidth - w, b.x))}px`, top: `${Math.max(0, Math.min(innerHeight - h, b.y))}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' });
+    };
+    const box = () => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    try { const b = JSON.parse(localStorage.getItem('kdong:chatBox')); if (b && pc()) put(b); } catch {}
+    addEventListener('resize', () => { if (pc() && el.style.left) put(box()); });
+    const edge = (e) => { const r = el.getBoundingClientRect(), k = 10; return { l: e.clientX < r.left + k, r: e.clientX > r.right - k, t: e.clientY < r.top + k, b: e.clientY > r.bottom - k }; };
+    const CUR = { lt: 'nwse', rb: 'nwse', rt: 'nesw', lb: 'nesw', l: 'ew', r: 'ew', t: 'ns', b: 'ns' };
+    const key = (d) => (d.l ? 'l' : d.r ? 'r' : '') + (d.t ? 't' : d.b ? 'b' : '');
+    el.addEventListener('pointermove', (e) => { if (e.buttons || !pc()) return; const c = CUR[key(edge(e))]; el.style.cursor = c ? `${c}-resize` : ''; el.classList.toggle('edge', !!c); });
+    el.addEventListener('pointerdown', (e) => {
+      if (!pc() || e.button !== 0) return;
+      const d = edge(e), k = key(d);
+      const drag = !k && e.target.closest('header') && !e.target.closest('button');
+      if (!k && !drag) return;
+      e.preventDefault(); el.setPointerCapture(e.pointerId);
+      const s0 = box(), x0 = e.clientX, y0 = e.clientY;
+      const move = (ev) => {
+        const dx = ev.clientX - x0, dy = ev.clientY - y0, b = { ...s0 };
+        if (drag) { b.x += dx; b.y += dy; }
+        if (d.r) b.w += dx; if (d.b) b.h += dy;
+        if (d.l) { b.w = Math.max(320, s0.w - dx); b.x = s0.x + s0.w - b.w; }
+        if (d.t) { b.h = Math.max(300, s0.h - dy); b.y = s0.y + s0.h - b.h; }
+        put(b);
+      };
+      const up = () => { el.removeEventListener('pointermove', move); try { localStorage.setItem('kdong:chatBox', JSON.stringify(box())); } catch {} };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up, { once: true });
     });
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
