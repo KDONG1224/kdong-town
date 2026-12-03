@@ -1,7 +1,7 @@
 // kdong: 지휘 채팅 — 오른쪽 패널, 카톡처럼 내 말은 오른쪽 노란 말풍선, 봇 답은 왼쪽 흰 말풍선.
 // 봇의 가장 최근 세션 대화(로컬 로그)를 읽어 보여 주고, 보내면 /api/command 로 그 봇 tmux 에 넣는다.
 import { GROUPS, BOT_NAME } from './groups.js';
-import { STATUS, esc, markSeen, unread } from './util.js';
+import { STATUS, esc, markSeen, unread, talkAt } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
 /** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선). 먼저 이스케이프해서 안전하다 */
@@ -197,7 +197,7 @@ export class Chat {
     if (cur && (!prev || cur.id !== prev.id || cur.lastActivity !== prev.lastActivity || cur.status !== prev.status)) this.soon();
     this.seen();
     // kdong: 사이드바 순서 — 지휘는 맨 위 고정, 나머지는 최근 활동순(세션 목록과 같게)
-    const nav = this.el.querySelector('.chat-bots'), last = (p) => Math.max(0, ...this.sessions.filter((x) => x.project === p).map((x) => x.lastActivity || 0));
+    const nav = this.el.querySelector('.chat-bots'), last = (p) => Math.max(0, ...this.sessions.filter((x) => x.project === p).map(talkAt));
     const btns = [...nav.querySelectorAll('[data-bot]')];
     const want = [...btns].sort((x, y) => (y.dataset.bot === 'control-agent') - (x.dataset.bot === 'control-agent') || last(y.dataset.bot) - last(x.dataset.bot));
     if (want.some((b, i) => b !== btns[i])) for (const b of want) nav.appendChild(b);

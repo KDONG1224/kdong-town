@@ -2,7 +2,7 @@ import { BOT_NAME, GROUPS } from './groups.js';
 const pname = (p) => BOT_NAME[p] || p; // kdong: 폴더 이름 대신 한국어 봇 이름
 // 2D 패널：统计条、세션列表、右侧抽屉（상세 / 통계 / 예약 / 작업 보내기 / 이벤트）、도구 바、提示
 import { getJSON, postJSON } from './api.js';
-import { unread } from './util.js';
+import { unread, talkAt } from './util.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
 import { stateInfo, currentAction, toolAction, matchesError, attentionInfo, nextStep } from './task.js';
 
@@ -235,7 +235,7 @@ export class Hud {
     const RANK = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
     const clean = (t) => String(t || '').replace(/<channel [^>]*>/g, '').replace(/<\/channel>/g, '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/\s+/g, ' ').trim();
     const rows = Object.values(GROUPS).flatMap((G) => G.bots).map((bot, order) => {
-      const ss = this.snap.sessions.filter((x) => x.project === bot).sort((x, y) => y.lastActivity - x.lastActivity);
+      const ss = this.snap.sessions.filter((x) => x.project === bot).sort((x, y) => talkAt(y) - talkAt(x));
       const st = ss.reduce((m, x) => ((RANK[x.status] ?? 9) < (RANK[m] ?? 9) ? x.status : m), 'sleep');
       const s = ss[0];
       const doing = !s ? '최근 7일 활동 없음'
@@ -244,11 +244,11 @@ export class Hud {
         : clean(s.lastPrompt) || '최근 지시 없음';
       return { bot, order, st, s, doing };
     }).filter((r) => this.showSleep || r.st !== 'sleep')
-      .sort((x, y) => (y.s?.lastActivity || 0) - (x.s?.lastActivity || 0) || x.order - y.order); // kdong: 최근 활동순
+      .sort((x, y) => talkAt(y.s) - talkAt(x.s) || x.order - y.order); // kdong: 최근 대화순
     const hidden = Object.values(GROUPS).flatMap((G) => G.bots).length - rows.length;
     const html = rows.map((r) => `<button type="button" class="bot-row ${r.st}" data-bot="${r.bot}">
         <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}${unread(r.bot, this.snap.sessions) ? '<i class="new-badge" title="안 읽은 답">새 답</i>' : ''}</span>${r.st === 'working' ? '<span class="st working"><i class="spin" aria-hidden="true"></i>작업 중</span>' : `<span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>`}
-        <span class="doing">${esc(r.doing)}</span><span class="ago">${r.s ? fmtAgo(r.s.lastActivity, now) : ''}</span></button>`).join('')
+        <span class="doing">${esc(r.doing)}</span><span class="ago">${r.s ? fmtAgo(talkAt(r.s), now) : ''}</span></button>`).join('')
       + (hidden ? `<div class="hidden-tip">쉬는 봇 ${hidden}개 숨김 · 위 "잠듦 표시"로 보기</div>` : '');
     this.put('sessions', html || '<div class="empty-tip">봇 없음</div>');
   }
