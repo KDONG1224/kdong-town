@@ -103,8 +103,12 @@ export class Chat {
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
     // kdong: 무한 스크롤 — 맨 위 가까이 오면 이전 대화를 더 불러오고, 보던 자리는 그대로
+    // 손으로 굴렸을 때만 더 불러온다(내용이 바뀌며 생기는 스크롤에 끌려 올라가던 버그)
+    const touched = () => { this.handAt = Date.now(); };
+    for (const ev of ['wheel', 'touchmove', 'pointerdown', 'keydown']) this.log.addEventListener(ev, touched, { passive: true });
     this.log.addEventListener('scroll', async () => {
-      if (this.log.scrollTop > 80 || !this.hasMore || this.moreBusy) return;
+      if (Date.now() - (this.handAt || 0) < 1500) this.stick = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80; // 맨 아래 붙어 있나
+      if (this.log.scrollTop > 80 || !this.hasMore || this.moreBusy || Date.now() - (this.handAt || 0) > 1500) return;
       this.moreBusy = true; this.log.classList.add('more');
       const h0 = this.log.scrollHeight, t0 = this.log.scrollTop;
       this.limit = (this.limit || 30) + 30;
@@ -226,6 +230,7 @@ export class Chat {
   select(p) {
     this.project = p;
     this.limit = 30; // kdong: 처음엔 최근 것만, 위로 올리면 30개씩 더
+    this.stick = true;
     this.seen();
     this.pending = [];
     this.remember();
@@ -257,7 +262,7 @@ export class Chat {
     try { held = await (await fetch(`/api/command/queue?project=${encodeURIComponent(p)}`)).json(); } catch {}
     if (p !== this.project) return;
     this.hasMore = !!r.hasMore && (this.limit || 30) < 300;
-    const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80;
+    const near = this.stick !== false; // kdong: 형이 위로 올려 둔 게 아니면 늘 맨 아래
     const items = [];
     // 디스코드로 받은 일은 디스코드로 보낸 답만, 타운 지시는 터미널 답을 보여 준다(봇의 터미널 요약은 겹치니 뺀다)
     let lastVia = '';
@@ -295,7 +300,7 @@ export class Chat {
     });
     // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.
     // 줄마다 비교해서 내용이 바뀐 줄만 갈아 끼운다(봇이 일하는 동안에도 지난 줄은 그대로 남는다)
-    if (!this.rowsEl || !this.log.contains(this.rowsEl)) { this.log.innerHTML = '<div class="rows"></div><div class="typing-slot"></div>'; this.rowsEl = this.log.firstChild; this.typingEl = this.log.lastChild; }
+    if (!this.rowsEl || !this.log.contains(this.rowsEl)) { this.log.innerHTML = '<div class="rows"></div><div class="typing-slot"></div>'; this.rowsEl = this.log.firstChild; this.typingEl = this.log.lastChild; this.ro?.observe(this.rowsEl); }
     if (!parts.length) parts.push('<div class="chat-empty">아직 대화가 없어요.</div>');
     const kids = this.rowsEl.children;
     parts.forEach((h, i) => {
@@ -309,7 +314,10 @@ export class Chat {
     this.typingS = s;
     const ty = this.typing(s);
     if (ty !== this.lastTyping) { this.typingEl.innerHTML = ty; this.lastTyping = ty; }
+    if (scroll) this.stick = true;
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;
+    // 그림이 늦게 뜨거나, 접혀 있다 펼쳐지는 등 높이가 바뀌어도 맨 아래 유지
+    if (!this.ro) { this.ro = new ResizeObserver(() => { if (this.stick !== false && !this.moreBusy) this.log.scrollTop = this.log.scrollHeight; }); this.ro.observe(this.rowsEl); this.ro.observe(this.log); }
   }
 
   /** 맨 아래 진행 표시: 지금 하는 일과 경과 시간 */
