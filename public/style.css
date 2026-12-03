@@ -729,3 +729,5 @@ body.chat-open .tb[data-act="command"] { color: var(--tb-on); background: color-
 .mcp-plugins span { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--soft); color: var(--muted); }
 /* kdong: 채팅 위쪽 이전 대화 불러오는 중 */
 .chat-log.more::before { content: "이전 대화 불러오는 중…"; display: block; text-align: center; font-size: 11px; color: #5b6472; padding: 6px 0; }
+/* kdong: 폰에서 두 번 탭 확대 막기(앱처럼). 3D 지도는 원래 손가락 조작을 직접 받는다 */
+html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manipulation; }
