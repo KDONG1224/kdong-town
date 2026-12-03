@@ -30,7 +30,8 @@ const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
 function mine(text) {
   const t = text.trim();
-  if (t.startsWith(PREFIX)) return { via: '타운', text: t.slice(PREFIX.length) };
+  const at = t.indexOf(PREFIX);
+  if (at >= 0 && at < 80) return { via: '타운', text: t.slice(at + PREFIX.length) }; // 앞에 남은 입력 찌꺼기는 버린다
   const m = t.match(/^<channel [^>]*>([\s\S]*?)<\/channel>/);
   if (m) return { via: '디스코드', text: m[1].trim() };
   if (t.startsWith('<') || t.startsWith('[SYSTEM') || t.startsWith('This session is being continued')) return null;
@@ -126,7 +127,8 @@ export class Chat {
       }
     }
     // 보냈지만 아직 로그에 안 잡힌 내 말
-    this.pending = this.pending.filter((q) => !items.some((it) => it.me && it.text === q.text));
+    // 로그에 잡혔거나(끝부분 일치) 1분이 지난 '보내는 중'은 지운다
+    this.pending = this.pending.filter((q) => Date.now() - q.ts < 60000 && !items.some((it) => it.me && it.text.endsWith(q.text)));
     const all = [...items, ...this.pending.map((q) => ({ ...q, me: true, wait: true }))];
     this.log.innerHTML = all.length ? all.map((it) => it.me
       ? `<div class="msg me${it.wait ? ' wait' : ''}"><span class="meta">${it.via ? `${it.via} · ` : ''}${it.wait ? '보내는 중' : hhmm(it.ts)}</span><p>${esc(it.text)}</p></div>`
@@ -145,6 +147,7 @@ export class Chat {
     try {
       const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text }) })).json();
       if (!r.ok) { this.pending = this.pending.filter((q) => q.text !== text); this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(r.error || '보내지 못했어요')}</div>`); return; }
+      if (r.cleared) this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty">봇 입력창에 남아 있던 글(${esc(r.cleared.slice(0, 40))})을 지우고 보냈어요</div>`);
       this.onSent?.(project);
     } catch (e) { this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(e.message)}</div>`); }
   }

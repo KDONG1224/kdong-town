@@ -18,8 +18,14 @@ export async function sendCommand(req, body) {
   if (!text) return { status: 400, error: '내용이 비었어요' };
   if (text.length > MAX) return { status: 400, error: `${MAX}자까지` };
   const sess = project.replace(/-agent$/, '');
+  let leftover = '';
   try {
     await run('tmux', ['has-session', '-t', sess]);
+    // 입력창에 쓰다 만 글이 있으면 지시 앞에 붙어 버린다 → 먼저 비운다(Ctrl+U). 비운 글은 응답으로 알려 준다
+    const pane = (await run('tmux', ['capture-pane', '-pt', sess])).stdout.split('\n');
+    const promptLine = pane.filter((l) => l.startsWith('❯')).pop() || '';
+    leftover = promptLine.replace(/^❯\s?/, '').trim();
+    if (leftover) for (let i = 0; i < 3; i++) await run('tmux', ['send-keys', '-t', sess, 'C-e', 'C-u']);
     // ponytail: -l 로 글자 그대로 넣고 Enter 는 따로. 붙여넣기 감지로 Enter 가 줄바꿈이 되는 걸 피하려 잠깐 쉰다
     await run('tmux', ['send-keys', '-t', sess, '-l', `[KDONG Town 지시] ${text}`]);
     await new Promise((r) => setTimeout(r, 400));
@@ -27,5 +33,5 @@ export async function sendCommand(req, body) {
   } catch (e) {
     return { status: 500, error: `tmux ${sess} 에 보내지 못함: ${e.message.split('\n')[0]}` };
   }
-  return { status: 200, ok: true, project, sess };
+  return { status: 200, ok: true, project, sess, cleared: leftover || undefined };
 }
