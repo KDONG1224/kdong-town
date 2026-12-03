@@ -53,9 +53,8 @@
         <p id="demo-stage" aria-live="polite"></p><small>약 24초 자동 데모, 실제 명령은 실행하지 않음.</small>
       </section>
       <div class="sessions" id="sessions"></div>
-      <div class="sec-title">예약 작업 <a href="#" data-tab="schedule">전체</a></div>
-      <div class="sched-mini" id="sched-mini"></div>
-      <details class="zone-stats"><summary>구역 통계</summary><div class="agent-cards" id="agent-cards"></div></details>
+      <details class="fold" id="fold-sched" open><summary><span>예약 작업</span><a href="#" class="fold-all" data-tab="schedule">전체</a></summary><div class="sched-mini" id="sched-mini"></div></details>
+      <details class="fold zone-stats" id="fold-zone"><summary><span>구역 통계</span></summary><div class="agent-cards" id="agent-cards"></div></details>
       </div>
     </aside>
 

@@ -102,7 +102,12 @@ export class Hud {
       if (b.id === 'drawer-close') this.closeDrawer();
       else this.openTab(b.dataset.tab);
     });
-    document.querySelector('.sec-title a').addEventListener('click', (e) => { e.preventDefault(); this.openTab('schedule'); });
+    document.querySelector('.fold-all').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.openTab('schedule'); });
+    // kdong: 접기·펼치기 상태 기억
+    for (const d of document.querySelectorAll('details.fold')) {
+      try { const v = localStorage.getItem(`kdong:${d.id}`); if (v) d.open = v === '1'; } catch {}
+      d.addEventListener('toggle', () => { try { localStorage.setItem(`kdong:${d.id}`, d.open ? '1' : '0'); } catch {} });
+    }
     $('sched-mini').addEventListener('click', (e) => { const r = e.target.closest('[data-sched]'); if (r) this.openSched(+r.dataset.sched); });
     $('drawer-body').addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('details[data-sched]')) { const i = +d.dataset.sched; this.schedOpen ||= new Set(); if (d.open === this.schedOpen.has(i)) return; d.open ? this.openSched(i, false) : (this.schedOpen.delete(i), this.html.drawer = null); } }, true);
     $('drawer-body').addEventListener('change', (e) => { if (e.target.id === 'cfg-pick') this.loadConfig(e.target.value); });
