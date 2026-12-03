@@ -172,7 +172,7 @@ export class Chat {
         const head = `${it.acts.length > 1 ? `작업 ${it.acts.length}개` : '작업'}${span ? ` · ${took(span)}` : ''} · ${esc(tail.label)}${errs ? ` · <em>실패 ${errs}</em>` : ''}`;
         return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
       }
-      if (it.me) return `<div class="msg me${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
+      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
       return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
     }).join('');
     this.log.innerHTML = (html || '<div class="chat-empty">아직 대화가 없어요.</div>') + this.typing(s);

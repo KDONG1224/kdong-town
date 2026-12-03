@@ -519,3 +519,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .acts.open { background: rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 2px 0 4px; }
 .acts.open > button { background: none; }
 .acts.open ol { background: none; margin: 0; padding: 0 8px 2px 18px; }
+/* kdong: 타운에서 보낸 내 말풍선은 주황 */
+.msg.me.town .bub { background: #ffb27a; color: #2b1608; }
+.msg.me.town .bub small { color: #6b3410; }
+.msg.me.town .src.town { background: #c4552f; }
