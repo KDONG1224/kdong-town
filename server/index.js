@@ -1,5 +1,6 @@
 import { GROUPS } from './groups.js';
 import { sendCommand } from './command.js';
+import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,6 +109,10 @@ const server = http.createServer(async (req, res) => {
       // hook 脚本不带 Origin；탐색器请求必须출처本页面
       const origin = req.headers.origin;
       if (origin && !ORIGINS.has(origin)) return json(res, { error: 'bad origin' }, 403);
+      if (p === '/api/upload') { // kdong: 채팅 첨부(본문이 JSON 이 아니라 파일 그대로)
+        if (!origin || !isOwner(req)) return json(res, { error: '첨부는 KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+        const r = await upload(req); return json(res, r, r.status);
+      }
       const body = await readBody(req);
       if (p === '/api/demo') {
         if (!['start', 'ensure'].includes(body.action)) return json(res, { error: '알 수 없는 데모 동작' }, 400);
@@ -157,6 +162,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/agents/detect') return json(res, isDemo ? [] : detectAgents(store));
     if (p === '/api/events') {
       let events = activeStore.events(+url.searchParams.get('since') || 0, url.searchParams.get('sid') || undefined);
+      if (url.searchParams.has('limit')) events = events.slice(-Math.min(1000, +url.searchParams.get('limit') || 300)); // kdong: 채팅 작업 기록용
       if (url.searchParams.has('seq')) events = events.filter((e) => e.seq === +url.searchParams.get('seq'));
       return json(res, events);
     }
@@ -167,6 +173,10 @@ const server = http.createServer(async (req, res) => {
       const limit = Math.max(1, Math.min(80, Math.floor(+url.searchParams.get('limit') || 40)));
       const before = Math.max(0, Math.floor(+url.searchParams.get('before') || 0));
       return json(res, await conversations.read(session, { limit, before }));
+    }
+    if (p === '/api/file') { // kdong: 채팅 첨부 보기
+      if (!isOwner(req)) return json(res, { error: 'forbidden' }, 403);
+      return serveUpload(res, url.searchParams.get('p'));
     }
     if (p.startsWith('/api/session/')) {
       const d = activeStore.sessionDetail(decodeURIComponent(p.slice(13)));

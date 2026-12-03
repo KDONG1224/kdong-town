@@ -25,6 +25,19 @@ function md(src) {
   return out.join('');
 }
 
+/** 말풍선 본문: 글 + 첨부(봇의 [[files:..]] 표시, 내 지시의 "(첨부: ..)" 표시) */
+function body(text, isBot) {
+  let files = [];
+  text = text.replace(/\n?\[\[files:([^\]]+)\]\]/g, (_, f) => { files.push(...f.split('|')); return ''; })
+    .replace(/\s*\(첨부: ([^)]+)\)\s*$/, (_, f) => { files.push(...f.split(', ')); return ''; }).trim();
+  const att = files.map((f) => {
+    const url = `/api/file?p=${encodeURIComponent(f)}`, name = esc(f.split('/').pop());
+    return /\.(png|jpe?g|gif|webp)$/i.test(f) ? `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${name}" loading="lazy"></a>` : `<a class="file" href="${url}" target="_blank" rel="noopener">📄 ${name}</a>`;
+  }).join('');
+  return (text ? (isBot ? md(text) : `<p>${esc(text)}</p>`) : '') + (att ? `<div class="att">${att}</div>` : '');
+}
+
+const took = (ms) => !ms ? '' : ms < 1000 ? `${(ms / 1000).toFixed(1)}s` : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
 const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
@@ -32,8 +45,8 @@ function mine(text) {
   const t = text.trim();
   const at = t.indexOf(PREFIX);
   if (at >= 0 && at < 80) return { via: '타운', text: t.slice(at + PREFIX.length) }; // 앞에 남은 입력 찌꺼기는 버린다
-  const m = t.match(/^<channel [^>]*>([\s\S]*?)<\/channel>/);
-  if (m) return { via: '디스코드', text: m[1].trim() };
+  const m = t.match(/^<channel ([^>]*)>([\s\S]*?)<\/channel>/);
+  if (m) { const n = +(m[1].match(/attachment_count="(\d+)"/) || [])[1] || 0; return { via: '디스코드', text: m[2].trim(), note: n ? `📎 첨부 ${n}개` : '' }; }
   if (t.startsWith('<') || t.startsWith('[SYSTEM') || t.startsWith('This session is being continued')) return null;
   return { via: '', text: t };
 }
@@ -51,7 +64,8 @@ export class Chat {
       <nav class="chat-bots"></nav>
       <div class="chat-title"></div>
       <div class="chat-log" aria-live="polite"></div>
-      <form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form>`;
+      <div class="chat-files" hidden></div>
+      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form>`;
     document.body.appendChild(el);
     // 왼쪽 가장자리를 끌어 가로 크기 조절(기기에 기억)
     const grip = document.createElement('div');
@@ -71,6 +85,17 @@ export class Chat {
     el.querySelector('[data-x]').onclick = () => this.close();
     el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).flatMap((G) => G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i>${esc(BOT_NAME[b] || b)}</button>`)).join('');
     el.querySelector('.chat-bots').addEventListener('click', (e) => { const b = e.target.closest('[data-bot]'); if (b) this.select(b.dataset.bot); });
+    // 첨부: + 버튼, 붙여넣기, 끌어놓기
+    this.files = [];
+    this.filesEl = el.querySelector('.chat-files');
+    el.querySelector('.plus input').addEventListener('change', (e) => { this.addFiles(e.target.files); e.target.value = ''; });
+    this.input.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); this.addFiles(f); } });
+    el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
+    el.addEventListener('dragleave', (e) => { if (e.target === el) el.classList.remove('drop'); });
+    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); this.addFiles(e.dataTransfer?.files || []); });
+    this.filesEl.addEventListener('click', (e) => { const x = e.target.closest('[data-rm]'); if (x) { this.files.splice(+x.dataset.rm, 1); this.drawFiles(); } });
+    this.openActs = new Set();
+    this.log.addEventListener('click', (e) => { const a = e.target.closest('[data-acts] > button'); if (!a) return; const k = a.parentElement.dataset.acts; this.openActs.has(k) ? this.openActs.delete(k) : this.openActs.add(k); this.load(false); });
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } });
     this.input.addEventListener('input', () => { this.input.style.height = 'auto'; this.input.style.height = `${Math.min(120, this.input.scrollHeight)}px`; });
@@ -112,10 +137,12 @@ export class Chat {
   async load(scroll) {
     const s = this.latest(this.project), p = this.project;
     if (!s) { this.log.innerHTML = '<div class="chat-empty">최근 대화가 없어요. 지시를 보내면 여기서 이어져요.</div>'; return; }
-    let r;
+    let r, ev = [];
     try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=60`)).json(); } catch { return; }
+    const first = (r.messages || []).find((m) => m.ts)?.ts || Date.now() - 3600e3;
+    try { ev = await (await fetch(`/api/events?sid=${encodeURIComponent(s.id)}&since=${first}&limit=400`)).json(); } catch {}
     if (p !== this.project) return;
-    const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
+    const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80;
     const items = [];
     // 디스코드로 받은 일은 디스코드로 보낸 답만, 타운 지시는 터미널 답을 보여 준다(봇의 터미널 요약은 겹치니 뺀다)
     let lastVia = '';
@@ -126,29 +153,75 @@ export class Chat {
         else if (lastVia !== '디스코드') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '' });
       }
     }
-    // 보냈지만 아직 로그에 안 잡힌 내 말
-    // 로그에 잡혔거나(끝부분 일치) 1분이 지난 '보내는 중'은 지운다
-    this.pending = this.pending.filter((q) => Date.now() - q.ts < 60000 && !items.some((it) => it.me && it.text.endsWith(q.text)));
-    const all = [...items, ...this.pending.map((q) => ({ ...q, me: true, wait: true }))];
-    this.log.innerHTML = all.length ? all.map((it) => it.me
-      ? `<div class="msg me${it.wait ? ' wait' : ''}"><span class="meta">${it.via ? `${it.via} · ` : ''}${it.wait ? '보내는 중' : hhmm(it.ts)}</span><p>${esc(it.text)}</p></div>`
-      : `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${md(it.text)}</div><span class="meta">${it.via ? `${it.via} · ` : ''}${hhmm(it.ts)}</span></div></div>`).join('')
-      : '<div class="chat-empty">아직 대화가 없어요.</div>';
+    // 작업 기록: 끝난 도구 호출(오류 포함). 디스코드 답장 도구는 말풍선으로 이미 보이니 뺀다
+    for (const e of Array.isArray(ev) ? ev : []) if (e.kind === 'toolEnd' && !/discord.*reply/i.test(e.tool || '')) items.push({ act: true, label: e.label || e.tool, err: !!e.isError, sub: !!e.sub, ts: e.ts, dur: e.dur || 0 });
+    items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    this.pending = this.pending.filter((q) => Date.now() - q.ts < 60000 && !items.some((it) => it.me && it.text.replace(/\s*\(첨부: [^)]+\)\s*$/, '').endsWith(q.text)));
+    for (const q of this.pending) items.push({ ...q, me: true, wait: true });
+    // 연달은 작업 기록은 한 줄로 접는다
+    const rows = [];
+    for (const it of items) {
+      const last = rows.at(-1);
+      if (it.act && last?.acts) last.acts.push(it); else rows.push(it.act ? { acts: [it], ts: it.ts } : it);
+    }
+    const html = rows.map((it) => {
+      if (it.acts) {
+        const key = String(it.ts), open = this.openActs?.has(key), errs = it.acts.filter((a) => a.err).length, tail = it.acts.at(-1);
+        const span = it.acts.length > 1 ? (tail.ts - (it.acts[0].ts - (it.acts[0].dur || 0))) : tail.dur; // 첫 도구 시작 ~ 마지막 끝
+        const head = `${it.acts.length > 1 ? `작업 ${it.acts.length}개` : '작업'}${span ? ` · ${took(span)}` : ''} · ${esc(tail.label)}${errs ? ` · <em>실패 ${errs}</em>` : ''}`;
+        return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
+      }
+      if (it.me) return `<div class="msg me${it.wait ? ' wait' : ''}"><span class="meta">${it.via ? `${it.via} · ` : ''}${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
+      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${body(it.text, true)}</div><span class="meta">${it.via ? `${it.via} · ` : ''}${hhmm(it.ts)}</span></div></div>`;
+    }).join('');
+    this.log.innerHTML = (html || '<div class="chat-empty">아직 대화가 없어요.</div>') + this.typing(s);
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;
   }
 
+  /** 맨 아래 진행 표시: 지금 하는 일과 경과 시간 */
+  typing(s) {
+    const st = this.statusOf(this.project);
+    if (st === 'working') {
+      const cur = s.current?.label ? ` · ${esc(s.current.label)}` : '', subs = s.subagents?.length ? ` · 도우미 ${s.subagents.length}` : '';
+      const sec = s.turnStartedAt ? Math.round((Date.now() - s.turnStartedAt) / 1000) : 0;
+      return `<div class="typing"><i></i><i></i><i></i><span>${esc(BOT_NAME[this.project])} 작업 중${cur}${subs}${sec ? ` · ${took(sec * 1000)}` : ''}</span></div>`;
+    }
+    if (st === 'waiting') return '<div class="typing wait"><span>● 답을 기다리는 중</span></div>';
+    return '';
+  }
+
+  addFiles(list) {
+    for (const f of list) if (f.size <= 25 << 20) this.files.push(f);
+    this.drawFiles();
+  }
+  drawFiles() {
+    this.filesEl.hidden = !this.files.length;
+    this.filesEl.innerHTML = this.files.map((f, i) => `<span class="chip">${f.type.startsWith('image/') ? `<img src="${URL.createObjectURL(f)}" alt="">` : '📄'}<b>${esc(f.name)}</b><button type="button" data-rm="${i}" aria-label="빼기">×</button></span>`).join('');
+  }
+
   async send() {
-    const text = this.input.value.trim();
-    if (!text) return;
+    let text = this.input.value.trim();
+    const files = this.files.splice(0);
+    if (!text && !files.length) return;
     const project = this.project;
-    this.input.value = ''; this.input.style.height = 'auto';
-    this.pending.push({ text, via: '타운', ts: Date.now() });
+    this.input.value = ''; this.input.style.height = 'auto'; this.drawFiles();
+    const note = files.length ? `📎 ${files.map((f) => f.name).join(', ')}` : '';
+    this.pending.push({ text: text || '(첨부)', note, via: '타운', ts: Date.now() });
     this.load(true);
+    const fail = (m) => { this.pending = this.pending.filter((q) => q.text !== (text || '(첨부)')); this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(m)}</div>`); };
     try {
-      const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text }) })).json();
-      if (!r.ok) { this.pending = this.pending.filter((q) => q.text !== text); this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(r.error || '보내지 못했어요')}</div>`); return; }
+      const paths = [];
+      for (const f of files) {
+        const u = await (await fetch('/api/upload', { method: 'POST', headers: { 'x-name': encodeURIComponent(f.name), 'content-type': f.type || 'application/octet-stream' }, body: f })).json();
+        if (!u.ok) return fail(u.error || '첨부를 올리지 못했어요');
+        paths.push(u.path);
+      }
+      const full = `${text || '첨부한 파일 확인해줘.'}${paths.length ? ` (첨부: ${paths.join(', ')})` : ''}`;
+      this.pending.at(-1) && (this.pending.at(-1).text = full.replace(/\s*\(첨부: [^)]+\)\s*$/, '') || '(첨부)');
+      const r = await (await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, text: full }) })).json();
+      if (!r.ok) return fail(r.error || '보내지 못했어요');
       if (r.cleared) this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty">봇 입력창에 남아 있던 글(${esc(r.cleared.slice(0, 40))})을 지우고 보냈어요</div>`);
       this.onSent?.(project);
-    } catch (e) { this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(e.message)}</div>`); }
+    } catch (e) { fail(e.message); }
   }
 }

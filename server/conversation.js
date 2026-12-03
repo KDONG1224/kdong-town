@@ -29,7 +29,7 @@ export function publicMessages(agent, rec) {
     // kdong: 봇이 디스코드로 보낸 답(reply 도구 입력)도 대화로 보여 준다
     const blocks = Array.isArray(rec.message?.content) ? rec.message.content : [];
     for (const b of blocks) if (rec.type === 'assistant' && b?.type === 'tool_use' && /discord.*__reply$/.test(b.name || '') && typeof b.input?.text === 'string')
-      out.push({ role: 'assistant', text: b.input.text, ts, source: 'claude', sourceId: `${rec.uuid}:${b.id}`, kind: 'discord' });
+      out.push({ role: 'assistant', text: b.input.text + (Array.isArray(b.input.files) && b.input.files.length ? `\n[[files:${b.input.files.join('|')}]]` : ''), ts, source: 'claude', sourceId: `${rec.uuid}:${b.id}`, kind: 'discord' });
     return out;
   }
   return [];
