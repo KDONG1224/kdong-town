@@ -675,3 +675,4 @@ body.night { --tb-on: #ff9d66; }
 .is-collapsed > .panel-toggle .chev { transform: translateY(-2px) rotate(45deg); }
 #clock-weather { display: none; } /* kdong: 날씨 글은 뺌(하늘 연출은 그대로) */
 #clock-time { font-variant-numeric: tabular-nums; }
+#stats-panel { display: none !important; } /* kdong: 상단 통계 바 뺌(통계는 오른쪽 패널 통계 탭) */
