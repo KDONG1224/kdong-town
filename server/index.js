@@ -10,6 +10,7 @@ import { Tailer } from './tail.js';
 import { ClaudeSource } from './claude.js';
 import { applyHook, ingest, AGENT_ID } from './hooks.js';
 import { listSchedules } from './schedule.js';
+import { configFiles, readConfig, writeConfig, restartBot, scheduleDetail } from './admin.js';
 import { detectAgents, loadManualAgents, addAgent, removeAgent } from './agents.js';
 import { getWeather } from './weather.js';
 import { dispatch, listJobs } from './dispatch.js';
@@ -142,6 +143,11 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/agents' || p === '/api/agents/remove') {
         try { return json(res, p === '/api/agents' ? addAgent(store, body) : { ok: removeAgent(store, String(body.id || '')) }); } catch (e) { return json(res, { error: e.message }, 400); }
       }
+      if (p.startsWith('/api/admin/')) { // kdong: 설정 파일 저장·봇 재시작
+        if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+        const r = p === '/api/admin/file' ? writeConfig(body) : p === '/api/admin/restart' ? restartBot(String(body.project || '')) : { status: 404, error: 'not found' };
+        return json(res, r, r.status);
+      }
       if (p === '/api/command' && !origin) return json(res, { error: 'origin 필요' }, 403);
       if (p === '/api/command') { const r = await sendCommand(req, body, isBusy); return json(res, r, r.status); } // kdong: 지휘
       // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
@@ -188,6 +194,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
     if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
+    if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만
+      if (!isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+      if (p === '/api/admin/files') return json(res, configFiles().map(({ id, label, project }) => ({ id, label, project })));
+      const r = p === '/api/admin/file' ? readConfig(url.searchParams.get('id')) : scheduleDetail((await listSchedules())[+url.searchParams.get('i')]);
+      return json(res, r, r.status || 200);
+    }
     if (p === '/api/weather') return json(res, await getWeather());
     if (p === '/api/projects') {
       if (isDemo) return json(res, []);

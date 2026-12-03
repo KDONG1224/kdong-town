@@ -61,7 +61,7 @@ export class Chat {
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
     el.hidden = true;
-    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="head-title"><b class="who-name">지휘</b><span class="state"></span></div><button type="button" class="burger" data-x aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="head-title"><b class="who-name">지휘</b><span class="state"></span></div><button type="button" class="burger" data-restart aria-label="이 봇 재시작" title="이 봇 재시작"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button><button type="button" class="burger" data-x aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
@@ -102,6 +102,12 @@ export class Chat {
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
+    // kdong: 봇 재시작(설정 바꾼 뒤 적용할 때). 하던 일이 끊기니 꼭 묻는다
+    el.querySelector('[data-restart]').onclick = async () => {
+      const p = this.project, name = BOT_NAME[p], busy = this.statusOf(p) === 'working';
+      if (!confirm(`${name} 봇을 재시작할까요?${busy ? '\n지금 일하는 중이라 하던 일이 끊겨요.' : ''}${p === 'control-agent' ? '\n지휘(원식이)도 잠깐 대화가 끊겨요.' : ''}`)) return;
+      try { const r = await (await fetch('/api/admin/restart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: p }) })).json(); alert(r.ok ? `${name} 재시작 중이에요. 10초쯤 걸려요.` : `실패: ${r.error}`); } catch (e) { alert(`실패: ${e.message}`); }
+    };
     // 햄버거: 봇 목록 열고 닫기(기기에 기억)
     try { const v = localStorage.getItem('kdong:chatNav'); if (v === '0' || (v === null && matchMedia('(max-width: 700px)').matches)) el.classList.add('nav-closed'); } catch {} // kdong: 폰에선 봇 목록 접힌 채 시작
     el.querySelector('[data-nav]').onclick = () => { el.classList.toggle('nav-closed'); try { localStorage.setItem('kdong:chatNav', el.classList.contains('nav-closed') ? '0' : '1'); } catch {} };

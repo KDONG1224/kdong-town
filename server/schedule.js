@@ -56,7 +56,7 @@ export async function listSchedules() {
 }
 
 const isCron = (e) => e.startsWith('@') || e.split(/\s+/).every((f) => /^[\d*,\-/A-Za-z]+$/.test(f));
-const shortCmd = (c) => path.basename(c.split(/\s+/).find((x) => x.includes('/')) || c.split(/\s+/)[0] || c);
+const shortCmd = (c) => { const w = c.split(/\s+/); return path.basename(w.find((x) => /\.(sh|py|js|mjs)$/.test(x)) || w.find((x) => x.includes('/')) || w[0] || c); }; // kdong: 'cd 폴더 &&' 보다 실행 파일 이름으로
 
 const MACROS = { '@hourly': '0 * * * *', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@weekly': '0 0 * * 0', '@monthly': '0 0 1 * *', '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *' };
 

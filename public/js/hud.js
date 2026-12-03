@@ -103,6 +103,10 @@ export class Hud {
       else this.openTab(b.dataset.tab);
     });
     document.querySelector('.sec-title a').addEventListener('click', (e) => { e.preventDefault(); this.openTab('schedule'); });
+    $('sched-mini').addEventListener('click', (e) => { const r = e.target.closest('[data-sched]'); if (r) this.openSched(+r.dataset.sched); });
+    $('drawer-body').addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('details[data-sched]')) { const i = +d.dataset.sched; this.schedOpen ||= new Set(); if (d.open === this.schedOpen.has(i)) return; d.open ? this.openSched(i, false) : (this.schedOpen.delete(i), this.html.drawer = null); } }, true);
+    $('drawer-body').addEventListener('change', (e) => { if (e.target.id === 'cfg-pick') this.loadConfig(e.target.value); });
+    $('drawer-body').addEventListener('click', (e) => { const b = e.target.closest('[data-cfg]'); if (b) this.saveConfig(b.dataset.cfg === 'restart'); });
     $('stats').addEventListener('click', (e) => {
       const s = e.target.closest('[data-click]');
       if (s) this.openTab(s.dataset.click);
@@ -279,7 +283,7 @@ export class Hud {
   setSchedule(items) {
     this.schedule = items || [];
     const top = this.schedule.filter((x) => x.enabled).slice(0, 4);
-    this.put('sched-mini', top.length ? top.map((x) => `<div class="sched-row" title="${esc(x.command)}"><b>${esc(x.name)}</b><span>${x.next ? fmtHM(x.next) : esc(x.human)}</span></div>`).join('')
+    this.put('sched-mini', top.length ? top.map((x) => `<button type="button" class="sched-row" data-sched="${this.schedule.indexOf(x)}" title="${esc(x.command)}"><b>${esc(x.name)}</b><span>${x.next ? fmtHM(x.next) : esc(x.human)}</span></button>`).join('')
       : '<div class="sched-row"><span>예약 작업 없음</span></div>');
     if (this.tab === 'schedule') this.renderTab();
   }
@@ -310,6 +314,7 @@ export class Hud {
     this.renderSessions();
     if (tab === 'detail') { this.loadDetail(); this.timers.tab = setInterval(() => this.loadDetail(), 3000); }
     if (tab === 'report') this.loadReport();
+    if (tab === 'config') this.loadConfig();
     if (tab === 'dispatch') { this.loadDispatch(); this.timers.tab = setInterval(() => this.loadJobs(), 3000); }
     if (tab === 'agents') this.loadAgents();
   }
@@ -331,6 +336,7 @@ export class Hud {
     const html = this.tab === 'detail' ? this.detailHtml()
       : this.tab === 'report' ? this.reportHtml()
       : this.tab === 'schedule' ? this.scheduleHtml()
+      : this.tab === 'config' ? this.configHtml()
       : this.tab === 'dispatch' ? this.dispatchHtml()
       : this.tab === 'agents' ? this.agentsHtml()
       : this.tab === 'events' ? this.eventsHtml(this.events) : '';
@@ -338,6 +344,8 @@ export class Hud {
     // 작업 보내기、추가 agent 的表单正在输入时不整块重绘
     if (this.tab === 'dispatch' && body.querySelector('form')) { this.renderJobs(); return; }
     if (this.tab === 'agents' && body.querySelector('#agent-form input:focus')) return;
+    if (this.tab === 'config' && body.querySelector('#cfg-text') && !this.cfgRedraw) return; // kdong: 고치는 중엔 다시 그리지 않음
+    this.cfgRedraw = false;
     this.html.drawer = html;
     body.innerHTML = html;
     body.scrollTop = keep;
@@ -513,13 +521,52 @@ export class Hud {
   }
 
   // 예약
+  /** kdong: 예약 작업 하나 펼치기(+스크립트·로그 불러오기) */
+  async openSched(i, tab = true) {
+    this.schedOpen ||= new Set(); this.schedOpen.add(i); this.schedDetail ||= {};
+    if (tab) this.openTab('schedule'); else this.renderTab();
+    if (tab) requestAnimationFrame(() => document.querySelector(`#drawer-body details[data-sched="${i}"]`)?.scrollIntoView({ block: 'start' }));
+    try { this.schedDetail[i] = await getJSON(`/api/schedule/detail?i=${i}`, { showServerError: true }); } catch (e) { this.schedDetail[i] = { error: e.message }; }
+    this.renderTab();
+  }
+
+  // kdong: 설정 파일 고치기 — 공통·봇별 CLAUDE.md, settings.json
+  async loadConfig(id) {
+    try { this.cfgFiles ||= await getJSON('/api/admin/files', { showServerError: true }); } catch (e) { this.cfg = { error: e.message }; this.cfgRedraw = true; this.renderTab(); return; }
+    id ||= this.cfg?.id || this.cfgFiles[0]?.id;
+    try { this.cfg = await getJSON(`/api/admin/file?id=${encodeURIComponent(id)}`, { showServerError: true }); } catch (e) { this.cfg = { id, error: e.message }; }
+    this.cfgMsg = ''; this.cfgRedraw = true; this.renderTab();
+  }
+  configHtml() {
+    const c = this.cfg, files = this.cfgFiles || [];
+    if (!c) return '<h3>설정 파일</h3><div class="hint">불러오는 중…</div>';
+    const pick = `<select id="cfg-pick">${files.map((f) => `<option value="${esc(f.id)}"${f.id === c.id ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+    if (c.error) return `<h3>설정 파일</h3>${files.length ? pick : ''}<div class="hint">${esc(c.error)}</div>`;
+    return `<h3>설정 파일</h3>${pick}<div class="hint">${esc(c.path)} · 저장하면 원본은 town/backups 에 남아요. 봇은 재시작해야 바뀐 내용을 읽어요.</div>
+      <textarea id="cfg-text" class="cfg-text mono" spellcheck="false">${esc(c.text)}</textarea>
+      <div class="cfg-actions"><span class="cfg-msg">${esc(this.cfgMsg || '')}</span><button class="btn" data-cfg="save">저장</button>${c.project ? `<button class="btn primary" data-cfg="restart">저장하고 ${esc(BOT_NAME[c.project] || '')} 재시작</button>` : ''}</div>`;
+  }
+  async saveConfig(andRestart) {
+    const c = this.cfg, text = $('cfg-text')?.value, msg = (t) => { this.cfgMsg = t; const m = document.querySelector('.cfg-msg'); if (m) m.textContent = t; };
+    if (!c || text == null) return;
+    if (andRestart && !confirm(`${BOT_NAME[c.project]} 봇을 재시작할까요? 하던 일이 있으면 끊겨요.`)) return;
+    try {
+      if (text !== c.text) { const r = await postJSON('/api/admin/file', { id: c.id, text, mtime: c.mtime }); c.text = text; c.mtime = r.mtime; }
+      if (andRestart) { await postJSON('/api/admin/restart', { project: c.project }); msg('저장함 · 재시작 중(10초쯤)'); } else msg('저장함');
+    } catch (e) { msg(`실패: ${e.message}`); }
+  }
+
   scheduleHtml() {
     const items = this.schedule;
     let h = '<h3>예약 작업</h3><div class="hint">로컬 crontab, launchd, Claude 예약 작업 등; agent 관련 항목이 앞에 표시.</div>';
     if (!items.length) return h + '<div class="empty-tip">예약 작업 없음</div>';
-    return h + items.map((x) => `<div class="sched"><div class="row"><b>${esc(x.name)}</b>${x.agentRelated ? '<span class="tag agent">agent</span>' : ''}<span class="tag${x.enabled ? '' : ' off'}">${esc(x.source)}</span></div>
+    // kdong: 누르면 펼쳐서 실행하는 스크립트 내용과 최근 로그를 보여 준다
+    const det = (i) => { const d = this.schedDetail?.[i]; if (!d) return '<div class="hint">불러오는 중…</div>'; if (d.error) return `<div class="hint">${esc(d.error)}</div>`;
+      return (d.scripts.map((f) => `<div class="sched-file"><b>스크립트 · ${esc(f.path)}</b><pre class="mono">${esc(f.text)}</pre></div>`).join('') || '<div class="hint">읽을 수 있는 스크립트 파일 없음</div>')
+        + d.logs.map((f) => `<div class="sched-file"><b>최근 로그 · ${esc(f.path)}</b><pre class="mono">${esc(f.text) || '(비어 있음)'}</pre></div>`).join(''); };
+    return h + items.map((x, i) => `<details class="sched" data-sched="${i}"${this.schedOpen?.has(i) ? ' open' : ''}><summary><div class="row"><b>${esc(x.name)}</b>${x.agentRelated ? '<span class="tag agent">agent</span>' : ''}<span class="tag${x.enabled ? '' : ' off'}">${esc(x.source)}</span></div>
       <div class="hint" style="margin-top:2px">${esc(x.human || x.schedule)}${x.next ? ` · 다음 ${fmtClock(x.next).slice(0, 5)}（${fmtAgo(2 * Date.now() - x.next).replace('전', '후')}）` : ''}${x.enabled ? '' : ' · 비활성'}</div>
-      <code class="mono">${esc(x.command)}</code></div>`).join('');
+      <code class="mono">${esc(x.command)}</code></summary>${this.schedOpen?.has(i) ? det(i) : ''}</details>`).join('');
   }
 
   // 작업 보내기
