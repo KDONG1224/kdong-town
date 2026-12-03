@@ -689,3 +689,6 @@ body.night .pill.working { background: #ff8a3d; color: #fff; }
 /* kdong: 첫 화면 가림막 점 애니메이션 */
 .splash-dots::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: kd-dots 1.2s steps(4) infinite; }
 @keyframes kd-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+/* kdong: 안 읽은 답 배지 */
+.new-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #ff6a2b; color: #fff; font-size: 10px; font-weight: 700; font-style: normal; vertical-align: 1px; }
+.chat-panel .chat-bots button.new span::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #ff6a2b; vertical-align: 2px; }

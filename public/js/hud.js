@@ -2,6 +2,7 @@ import { BOT_NAME, GROUPS } from './groups.js';
 const pname = (p) => BOT_NAME[p] || p; // kdong: 폴더 이름 대신 한국어 봇 이름
 // 2D 패널：统计条、세션列表、右侧抽屉（상세 / 통계 / 예약 / 작업 보내기 / 이벤트）、도구 바、提示
 import { getJSON, postJSON } from './api.js';
+import { unread } from './util.js';
 import { AGENT, CAT, STATUS, esc, fmtAgo, fmtDur, fmtHM, fmtClock, fmtNum, localParts, displayTitle, rename } from './util.js';
 import { stateInfo, currentAction, toolAction, matchesError, attentionInfo, nextStep } from './task.js';
 
@@ -96,6 +97,7 @@ export class Hud {
     });
     $('filter').addEventListener('click', (e) => { if (e.target.closest('button')) this.setFilter(null); });
     $('show-sleep').addEventListener('change', (e) => { this.showSleep = e.target.checked; this.onAction('showSleep', this.showSleep); this.renderSessions(); });
+    addEventListener('kdong:seen', () => this.renderSessions());
     $('tabs').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -242,7 +244,7 @@ export class Hud {
       .sort((x, y) => (y.s?.lastActivity || 0) - (x.s?.lastActivity || 0) || x.order - y.order); // kdong: 최근 활동순
     const hidden = Object.values(GROUPS).flatMap((G) => G.bots).length - rows.length;
     const html = rows.map((r) => `<button type="button" class="bot-row ${r.st}" data-bot="${r.bot}">
-        <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}</span><span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>
+        <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}${unread(r.bot, this.snap.sessions) ? '<i class="new-badge" title="안 읽은 답">새 답</i>' : ''}</span><span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>
         <span class="doing">${esc(r.doing)}</span><span class="ago">${r.s ? fmtAgo(r.s.lastActivity, now) : ''}</span></button>`).join('')
       + (hidden ? `<div class="hidden-tip">쉬는 봇 ${hidden}개 숨김 · 위 "잠듦 표시"로 보기</div>` : '');
     this.put('sessions', html || '<div class="empty-tip">봇 없음</div>');

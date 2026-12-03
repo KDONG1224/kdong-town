@@ -1,7 +1,7 @@
 // kdong: 지휘 채팅 — 오른쪽 패널, 카톡처럼 내 말은 오른쪽 노란 말풍선, 봇 답은 왼쪽 흰 말풍선.
 // 봇의 가장 최근 세션 대화(로컬 로그)를 읽어 보여 주고, 보내면 /api/command 로 그 봇 tmux 에 넣는다.
 import { GROUPS, BOT_NAME } from './groups.js';
-import { STATUS, esc } from './util.js';
+import { STATUS, esc, markSeen, unread } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
 /** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선). 먼저 이스케이프해서 안전하다 */
@@ -102,6 +102,8 @@ export class Chat {
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
+    document.addEventListener('visibilitychange', () => this.seen());
+    addEventListener('kdong:seen', () => { for (const b of el.querySelectorAll('.chat-bots [data-bot]')) b.classList.toggle('new', unread(b.dataset.bot, this.sessions)); });
     // kdong: 봇 재시작(설정 바꾼 뒤 적용할 때). 하던 일이 끊기니 꼭 묻는다
     el.querySelector('[data-restart]').onclick = async () => {
       const p = this.project, name = BOT_NAME[p], busy = this.statusOf(p) === 'working';
@@ -162,6 +164,8 @@ export class Chat {
   }
 
   get open_() { return !this.el.hidden; }
+  /** kdong: 지금 보고 있는 봇은 읽은 걸로 */
+  seen() { if (this.open_ && document.visibilityState === 'visible' && this.sessions.length) markSeen(this.project); }
   remember() { try { localStorage.setItem('kdong:chat', JSON.stringify({ open: this.open_, project: this.project })); } catch {} }
   open(project) { this.el.hidden = false; document.body.classList.add('chat-open'); this.select(project && BOT_NAME[project] ? project : this.project); if (!matchMedia('(pointer: coarse)').matches) this.input.focus(); } // kdong: 폰은 키보드가 화면을 덮어서 자동 포커스 안 함
   close() { this.el.hidden = true; document.body.classList.remove('chat-open'); clearInterval(this.timer); clearInterval(this.tick); this.remember(); }
@@ -177,8 +181,10 @@ export class Chat {
     this.sessions = s.sessions || [];
     const cur = this.latest(this.project);
     if (cur && (!prev || cur.id !== prev.id || cur.lastActivity !== prev.lastActivity || cur.status !== prev.status)) this.soon();
+    this.seen();
     for (const b of this.el.querySelectorAll('[data-bot]')) {
       const st = this.statusOf(b.dataset.bot);
+      b.classList.toggle('new', unread(b.dataset.bot, this.sessions));
       b.querySelector('i').style.background = STATUS[st]?.color || '#c2c6cc';
       b.title = STATUS[st]?.text || '';
     }
@@ -200,6 +206,7 @@ export class Chat {
 
   select(p) {
     this.project = p;
+    this.seen();
     this.pending = [];
     this.remember();
     for (const b of this.el.querySelectorAll('[data-bot]')) b.classList.toggle('on', b.dataset.bot === p);

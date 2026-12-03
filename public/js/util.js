@@ -126,3 +126,20 @@ export function workVerb(tool = '') {
   if (/^mcp__/.test(t)) return '도구 쓰는 중';
   return '생각하는 중';
 }
+
+// kdong: 안 읽은 답 — 봇별로 마지막으로 본 시각을 기기에 적어 두고, 그 뒤에 턴이 끝났으면 '새 답'
+const SEEN = 'kdong:seen';
+const seenAll = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || {}; } catch { return {}; } };
+export function markSeen(project, ts = Date.now()) {
+  const m = seenAll();
+  if ((m[project] || 0) >= ts) return;
+  m[project] = ts;
+  try { localStorage.setItem(SEEN, JSON.stringify(m)); } catch {}
+  dispatchEvent(new Event('kdong:seen'));
+}
+export function unread(project, sessions) {
+  const m = seenAll();
+  const end = Math.max(0, ...sessions.filter((x) => x.project === project).map((x) => x.lastTurnEndAt || 0));
+  if (!(project in m)) { if (end) markSeen(project, end); return false; } // 처음 보는 기기면 지금까지는 읽은 걸로
+  return end > m[project];
+}
