@@ -175,7 +175,12 @@ export class Chat {
       if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
       return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
     }).join('');
-    this.log.innerHTML = (html || '<div class="chat-empty">아직 대화가 없어요.</div>') + this.typing(s);
+    // 3초마다 다시 그리면 마우스를 올려 둔 줄이 바뀌어 툴팁이 안 뜬다 → 내용이 바뀐 부분만 갈아 끼운다
+    const rowsHtml = html || '<div class="chat-empty">아직 대화가 없어요.</div>';
+    if (!this.rowsEl || !this.log.contains(this.rowsEl)) { this.log.innerHTML = '<div class="rows"></div><div class="typing-slot"></div>'; this.rowsEl = this.log.firstChild; this.typingEl = this.log.lastChild; this.lastRows = null; }
+    if (rowsHtml !== this.lastRows) { this.rowsEl.innerHTML = rowsHtml; this.lastRows = rowsHtml; }
+    const ty = this.typing(s);
+    if (ty !== this.lastTyping) { this.typingEl.innerHTML = ty; this.lastTyping = ty; }
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;
   }
 

@@ -529,3 +529,5 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.me.town .bub { background: #ffb27a; color: #2b1608; }
 .msg.me.town .bub small { color: #6b3410; }
 .msg.me.town .src.town { background: #c4552f; }
+.chat-log > .rows { display: flex; flex-direction: column; gap: 12px; }
+.chat-log > .typing-slot:empty { display: none; }
