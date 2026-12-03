@@ -686,3 +686,6 @@ body.night .pill.working { background: #ff8a3d; color: #fff; }
 @keyframes kd-dot { 0%, 100% { transform: scale(0.7); opacity: 0.6; } 50% { transform: scale(1.15); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pill.working, .pill.working i { animation: none; } }
 .pill.working span, .pill.working span em, body.night .pill.working span { color: #fff !important; opacity: 0.95; }
+/* kdong: 첫 화면 가림막 점 애니메이션 */
+.splash-dots::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: kd-dots 1.2s steps(4) infinite; }
+@keyframes kd-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }

@@ -229,7 +229,17 @@ function notifyCompletion(session, at, reason) {
   if (sent && !abnormal) actors[session.agent]?.celebrate();
 }
 
+// kdong: 첫 상태를 그리고 두 프레임 뒤 가림막을 걷는다(늦어도 12초)
+let splashDone = false;
+function hideSplash() {
+  if (splashDone) return; splashDone = true;
+  const el = document.getElementById('splash');
+  if (!el) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }));
+}
+setTimeout(hideSplash, 12000);
 function onState(s) {
+  queueMicrotask(hideSplash);
   const newDemoRun = s.mode === 'demo' && currentRun !== s.demo.run;
   if (newDemoRun) {
     inspector.close();

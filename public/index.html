@@ -16,6 +16,10 @@
   </script>
 </head>
 <body>
+  <!-- kdong: 첫 화면 — 마을과 봇 상태가 다 그려질 때까지 가림막 -->
+  <div id="splash" aria-live="polite" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#0f3d2a;color:#e9f3ec;transition:opacity .45s ease">
+    <div style="display:grid;justify-items:center;gap:14px"><img src="/icon-192.png" alt="" width="84" height="84" style="border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><b style="font-size:18px;letter-spacing:.02em">KDONG Town</b><span class="splash-dots" style="font-size:12px;opacity:.7">마을 불러오는 중</span></div>
+  </div>
   <div id="scene"></div>
 
   <div id="hud">
