@@ -986,7 +986,7 @@ chat = new Chat({ onSent: (project) => {
 function openCommand(project) { project ? chat.open(project) : chat.toggle(); }
 hud.onOpenBot = (bot) => chat.open(bot);
 // 새로고침해도 채팅이 열려 있던 그대로(보던 봇 방까지)
-try { const c = JSON.parse(localStorage.getItem('kdong:chat') || '{}'); if (c.open) chat.open(c.project); } catch {}
+try { const c = JSON.parse(localStorage.getItem('kdong:chat') || '{}'); if (c.open) chat.open(c.project, true); } catch {} // 새로고침 복원은 접힘 상태 유지
 { const b = new URL(location.href).searchParams.get('bot'); if (b) { chat.open(b); history.replaceState(null, '', '/'); } } // kdong: 푸시 알림으로 열면 그 봇
 
 // kdong: 말줄임 툴팁은 tooltip.js 가 맡는다
