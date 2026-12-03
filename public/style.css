@@ -594,3 +594,11 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .chat-panel .head-title .state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: #3c4250; background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 2px 8px 2px 7px; white-space: nowrap; }
 .chat-panel .head-title .state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c, #9aa0a6); }
 .chat-panel .head-title .state:empty { display: none; }
+/* kdong: 스크롤바 — 얇고 담백하게, 마우스를 올리면 조금 진하게 */
+* { scrollbar-width: thin; scrollbar-color: rgba(60, 66, 80, 0.28) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(60, 66, 80, 0.22); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(60, 66, 80, 0.45); background-clip: padding-box; }
+::-webkit-scrollbar-corner, ::-webkit-scrollbar-button { display: none; background: transparent; }
+.chat-log { scrollbar-color: rgba(30, 40, 60, 0.3) transparent; }
