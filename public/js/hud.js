@@ -239,7 +239,7 @@ export class Hud {
         : clean(s.lastPrompt) || '최근 지시 없음';
       return { bot, order, st, s, doing };
     }).filter((r) => this.showSleep || r.st !== 'sleep')
-      .sort((x, y) => (RANK[x.st] ?? 9) - (RANK[y.st] ?? 9) || x.order - y.order);
+      .sort((x, y) => (y.s?.lastActivity || 0) - (x.s?.lastActivity || 0) || x.order - y.order); // kdong: 최근 활동순
     const hidden = Object.values(GROUPS).flatMap((G) => G.bots).length - rows.length;
     const html = rows.map((r) => `<button type="button" class="bot-row ${r.st}" data-bot="${r.bot}">
         <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}</span><span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>
