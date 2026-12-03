@@ -24,7 +24,7 @@ const THREE = path.join(ROOT, 'node_modules', 'three');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
 // kdong: tailscale serve 로 들어오는 이름 허용 (TOWN_HOSTS=oracle-wonsik.taild3d17a.ts.net)
-for (const h of (process.env.TOWN_HOSTS || '').split(',').filter(Boolean)) { HOSTS.add(h); ORIGINS.add(`https://${h}`); }
+for (const h of (process.env.TOWN_HOSTS || 'oracle-wonsik.taild3d17a.ts.net').split(',').filter(Boolean)) { HOSTS.add(h); ORIGINS.add(`https://${h}`); }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
 
