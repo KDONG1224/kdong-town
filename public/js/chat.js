@@ -117,7 +117,17 @@ export class Chat {
     this.files = [];
     this.filesEl = el.querySelector('.chat-files');
     el.querySelector('.plus input').addEventListener('change', (e) => { this.addFiles(e.target.files); e.target.value = ''; });
-    this.input.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); this.addFiles(f); } });
+    this.input.addEventListener('paste', (e) => {
+      const f = [...(e.clipboardData?.files || [])];
+      if (f.length) { e.preventDefault(); this.addFiles(f); return; }
+      // kdong: 디스코드처럼 — 붙여넣어 2000자를 넘기면 글 대신 .txt 첨부로
+      const t = e.clipboardData?.getData('text/plain') || '';
+      if (this.input.value.length + t.length > 2000) {
+        e.preventDefault();
+        const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+        this.addFiles([new File([t], `붙여넣은글_${stamp}.txt`, { type: 'text/plain' })]);
+      }
+    });
     el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
     el.addEventListener('dragleave', (e) => { if (e.target === el) el.classList.remove('drop'); });
     el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); this.addFiles(e.dataTransfer?.files || []); });
