@@ -62,11 +62,11 @@ export class Chat {
     el.className = 'chat-panel';
     el.hidden = true;
     el.innerHTML = `<header><b>지휘</b><button class="btn" data-x aria-label="닫기">×</button></header>
-      <nav class="chat-bots"></nav>
+      <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-title"></div>
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
-      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form>`;
+      <form class="chat-input"><label class="plus" title="사진·파일 첨부">+<input type="file" multiple hidden></label><textarea rows="1" maxlength="2000" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea><button class="send" type="submit">전송</button></form></div></div>`;
     document.body.appendChild(el);
     // 왼쪽 가장자리를 끌어 가로 크기 조절(기기에 기억)
     const grip = document.createElement('div');
@@ -84,7 +84,7 @@ export class Chat {
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
     el.querySelector('[data-x]').onclick = () => this.close();
-    el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).flatMap((G) => G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i>${esc(BOT_NAME[b] || b)}</button>`)).join('');
+    el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).map((G) => `<div class="grp">${esc(G.name)}</div>` + G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i><span>${esc(BOT_NAME[b] || b)}</span></button>`).join('')).join('');
     el.querySelector('.chat-bots').addEventListener('click', (e) => { const b = e.target.closest('[data-bot]'); if (b) this.select(b.dataset.bot); });
     // 첨부: + 버튼, 붙여넣기, 끌어놓기
     this.files = [];
@@ -127,7 +127,7 @@ export class Chat {
     this.project = p;
     this.pending = [];
     for (const b of this.el.querySelectorAll('[data-bot]')) b.classList.toggle('on', b.dataset.bot === p);
-    this.el.querySelector(`[data-bot="${p}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    this.el.querySelector(`[data-bot="${p}"]`)?.scrollIntoView({ block: 'nearest' });
     this.title();
     this.log.innerHTML = '<div class="chat-empty">불러오는 중…</div>';
     this.load(true);
@@ -165,7 +165,7 @@ export class Chat {
       const last = rows.at(-1);
       if (it.act && last?.acts) last.acts.push(it); else rows.push(it.act ? { acts: [it], ts: it.ts } : it);
     }
-    const html = rows.map((it) => {
+    const parts = rows.map((it) => {
       if (it.acts) {
         const key = String(it.ts), open = this.openActs?.has(key), errs = it.acts.filter((a) => a.err).length, tail = it.acts.at(-1);
         const span = it.acts.length > 1 ? (tail.ts - (it.acts[0].ts - (it.acts[0].dur || 0))) : tail.dur; // 첫 도구 시작 ~ 마지막 끝
@@ -174,11 +174,20 @@ export class Chat {
       }
       if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
       return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
-    }).join('');
-    // 3초마다 다시 그리면 마우스를 올려 둔 줄이 바뀌어 툴팁이 안 뜬다 → 내용이 바뀐 부분만 갈아 끼운다
-    const rowsHtml = html || '<div class="chat-empty">아직 대화가 없어요.</div>';
-    if (!this.rowsEl || !this.log.contains(this.rowsEl)) { this.log.innerHTML = '<div class="rows"></div><div class="typing-slot"></div>'; this.rowsEl = this.log.firstChild; this.typingEl = this.log.lastChild; this.lastRows = null; }
-    if (rowsHtml !== this.lastRows) { this.rowsEl.innerHTML = rowsHtml; this.lastRows = rowsHtml; }
+    });
+    // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.
+    // 줄마다 비교해서 내용이 바뀐 줄만 갈아 끼운다(봇이 일하는 동안에도 지난 줄은 그대로 남는다)
+    if (!this.rowsEl || !this.log.contains(this.rowsEl)) { this.log.innerHTML = '<div class="rows"></div><div class="typing-slot"></div>'; this.rowsEl = this.log.firstChild; this.typingEl = this.log.lastChild; }
+    if (!parts.length) parts.push('<div class="chat-empty">아직 대화가 없어요.</div>');
+    const kids = this.rowsEl.children;
+    parts.forEach((h, i) => {
+      const cur = kids[i];
+      if (cur && cur.dataset.h === h) return;
+      const t = document.createElement('template'); t.innerHTML = h;
+      const el = t.content.firstElementChild; el.dataset.h = h;
+      cur ? cur.replaceWith(el) : this.rowsEl.appendChild(el);
+    });
+    while (kids.length > parts.length) kids[kids.length - 1].remove();
     const ty = this.typing(s);
     if (ty !== this.lastTyping) { this.typingEl.innerHTML = ty; this.lastTyping = ty; }
     if (scroll || near) this.log.scrollTop = this.log.scrollHeight;

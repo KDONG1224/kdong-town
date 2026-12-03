@@ -437,7 +437,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .labels .pill, .labels .label { transition: none !important; }
 .labels .pill:hover { transform: none; }
 /* kdong: 지휘 채팅 패널 — 카톡 느낌 */
-.chat-panel { position: fixed; top: 16px; right: 16px; bottom: 16px; width: 380px; z-index: 30; display: flex; flex-direction: column; background: #b2c7da; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; font-size: 14px; }
+.chat-panel { position: fixed; top: 16px; right: 16px; bottom: 16px; width: 480px; z-index: 30; display: flex; flex-direction: column; background: #b2c7da; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; font-size: 14px; }
 .chat-panel[hidden] { display: none; }
 .chat-panel header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: rgba(255, 255, 255, 0.55); }
 .chat-panel header b { font-size: 15px; }
@@ -531,3 +531,19 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.me.town .src.town { background: #c4552f; }
 .chat-log > .rows { display: flex; flex-direction: column; gap: 12px; }
 .chat-log > .typing-slot:empty { display: none; }
+/* kdong: 봇 목록을 채팅 왼쪽 세로 메뉴로 */
+.chat-body { flex: 1; display: flex; min-height: 0; }
+.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chat-panel .chat-bots { flex: none; width: 104px; flex-direction: column; gap: 2px; padding: 8px 6px; overflow-y: auto; overflow-x: hidden; background: rgba(255, 255, 255, 0.45); border-right: 1px solid rgba(60, 66, 80, 0.12); }
+.chat-bots .grp { font-size: 10px; font-weight: 600; color: #5a6475; padding: 8px 6px 2px; }
+.chat-bots .grp:first-child { padding-top: 2px; }
+.chat-panel .chat-bots button { width: 100%; border-radius: 8px; padding: 6px 8px; background: none; justify-content: flex-start; text-align: left; }
+.chat-bots button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-panel .chat-bots button:hover { background: rgba(255, 255, 255, 0.6); }
+.chat-panel .chat-bots button.on { background: #3c4250; color: #fff; }
+@media (max-width: 700px) { .chat-panel .chat-bots { width: 84px; } }
+/* 크기 조절 손잡이: 가장자리 전체를 칠하지 않고 가운데 작은 막대만 */
+.chat-grip { width: 10px; z-index: 2; }
+.chat-grip:hover { background: none; }
+.chat-grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: rgba(60, 66, 80, 0.25); }
+.chat-grip:hover::after { background: rgba(60, 66, 80, 0.55); }
