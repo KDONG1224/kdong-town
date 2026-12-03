@@ -712,6 +712,7 @@ async function setupPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js');
+    reg.update().catch(() => {}); // kdong: 알림 처리 코드가 바뀌면 바로 새 버전으로
     if (Notification.permission !== 'granted') return;
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();

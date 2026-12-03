@@ -10,7 +10,8 @@ const load = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } 
 
 let vapid = load(KEYS, null);
 if (!vapid) { vapid = webpush.generateVAPIDKeys(); fs.writeFileSync(KEYS, JSON.stringify(vapid), { mode: 0o600 }); }
-webpush.setVapidDetails('mailto:town@localhost', vapid.publicKey, vapid.privateKey);
+// 연락처(sub)는 애플이 'localhost' 메일을 BadJwtToken 으로 거절해서 실제 https 주소로
+webpush.setVapidDetails(process.env.TOWN_PUSH_SUB || 'https://oracle-wonsik.taild3d17a.ts.net', vapid.publicKey, vapid.privateKey);
 let subs = load(SUBS, []);
 const save = () => fs.writeFileSync(SUBS, JSON.stringify(subs), { mode: 0o600 });
 
@@ -49,9 +50,10 @@ export function watchPush(store, conversations) {
     const s = store.sessions.get(ev.sid);
     const name = BOT_NAME[ev.project];
     if (!s || !name) return;
-    const prompt = String(s.turn?.prompt || '');
+    const prompt = String(s.turn?.prompt || s.lastPrompt || '');
+    const town = s.townTurn || prompt.slice(0, 100).includes('[KDONG Town 지시]'); // store 가 표시해 둔 '타운 지시로 시작한 턴'
     if (ev.reason !== 'done' && ev.reason !== 'interrupted') return send(`${name} · 비정상 종료`, clip(prompt.replace(/^\[KDONG Town 지시\]\s*/, ''), 80) || '확인이 필요해요', ev.project, `error:${ev.sid}:${ev.ts}`);
-    if (ev.reason !== 'done' || !prompt.slice(0, 100).includes('[KDONG Town 지시]')) { console.log('[push 건너뜀]', name, ev.reason, prompt.slice(0, 40)); return; }
+    if (ev.reason !== 'done' || !town) { console.log('[push 건너뜀]', name, ev.reason, prompt.slice(0, 40)); return; }
     // 답 본문 첫머리를 같이 보여 준다
     let reply = '';
     try { const r = await conversations.read(s, { limit: 3 }); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant')?.text || ''; } catch {}
