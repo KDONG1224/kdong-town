@@ -638,3 +638,8 @@ button, .bot-row, .chat-bots, .toolbar, label { -webkit-tap-highlight-color: tra
 button:focus:not(:focus-visible) { outline: none; }
 .chat-input textarea { font-family: "Pretendard", -apple-system, sans-serif; line-height: 1.45; caret-color: #3c4250; }
 @media (max-width: 900px) { #drawer > .panel-toggle { display: none; } } /* kdong: 폰에선 X 하나로 충분 */
+@media (max-width: 700px) { /* kdong: 폰 지도 이름표 — 작게, 중계소 가동 수는 숨김 */
+  .pill { font-size: 11px; padding: 2px 7px 2px 6px; gap: 4px; }
+  .pill i { width: 7px; height: 7px; }
+  .hub-pill:not(.hq-pill) { display: none; } /* 중계소 이름표는 폰에서 숨김 — 봇 이름표가 덜 겹친다 */
+}

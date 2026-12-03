@@ -476,9 +476,10 @@ function home(instant = false) {
   const c = box.getCenter(new THREE.Vector3());
   const span = Math.max(box.max.x - box.min.x + DISTRICT.w, (box.max.z - box.min.z + DISTRICT.d) * 1.4);
   const off = new THREE.Vector3(...CAMERA_HOME.pos).sub(new THREE.Vector3(...CAMERA_HOME.target));
+  const tall = camera.aspect < 1; // kdong: 세로 화면은 본부를 가운데로(가로 화면용 왼쪽 치우침 빼기)
   // kdong: 세로·좁은 화면이면 더 멀리서 잡아 마을이 잘리지 않게
-  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w) * narrow()));
-  const tgt = c.add(new THREE.Vector3(...CAMERA_HOME.target));
+  off.setLength(Math.min(controls.maxDistance, Math.max(off.length(), off.length() * span / DISTRICT.w) * narrow() ** 0.85)); // kdong: 폰은 양 끝이 살짝 잘려도 가까이(핀치로 더 멀리 볼 수 있음)
+  const tgt = tall ? c : c.add(new THREE.Vector3(...CAMERA_HOME.target));
   if (instant) { camera.position.copy(tgt.clone().add(off)); controls.target.copy(tgt); controls.update(); kick(); return; }
   tweenTo(tgt.clone().add(off), tgt);
 }
