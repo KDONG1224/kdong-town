@@ -58,15 +58,17 @@ test('独立 HTTP 服务：空数据、ingest、SSE、摘要、报表、回放�
     http.get(base + '/api/state', { headers: { Host: 'outside.example' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
   });
   assert.equal(badHost, 403);
-  assert.equal((await post('/api/dispatch', { agent: 'other', cwd: home, prompt: 'test' })).status, 400);
-  assert.equal((await post('/api/dispatch', { agent: 'codex', cwd: home, prompt: 'test' })).status, 400);
+  // kdong: 작업 보내기는 막아 둠, 지휘·업로드는 KDONG Tailscale 로그인 없으면 거절
+  assert.equal((await post('/api/dispatch', { agent: 'other', cwd: home, prompt: 'test' })).status, 403);
+  assert.equal((await post('/api/command', { project: 'misc-agent', text: 'test' })).status, 403);
+  assert.equal((await post('/api/command', { project: 'misc-agent', text: 'test' }, { 'Tailscale-User-Login': 'someone@else.com' })).status, 403);
 
   // 演示与真实查询、事件流、统计及写入权限分别隔离。
   assert.equal((await post('/api/demo', { action: 'start' }, { Origin: 'https://outside.example' })).status, 403);
   const demo = await (await post('/api/demo', { action: 'start' })).json();
   assert.equal(demo.mode, 'demo'); assert.equal(demo.sessions.length, 1);
   const chat = await get(`/api/session/${demo.demo.sid}/messages?mode=demo`);
-  assert.equal(chat.messages.length, 2); assert.match(chat.latestInstruction.text, /模拟/);
+  assert.equal(chat.messages.length, 2); assert.match(chat.latestInstruction.text, /모의/);
   assert.equal((await fetch(`${base}/api/session/${demo.demo.sid}/messages`)).status, 404);
   assert.equal((await get('/api/session/http-demo/messages')).available, false);
   assert.equal((await get('/api/state')).sessions[0].id, 'http-demo');

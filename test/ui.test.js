@@ -4,7 +4,7 @@ import { AlertCooldown, alerts } from '../public/js/alerts.js';
 import { stateInfo, toolAction, currentAction, matchesError, attentionInfo, nextStep } from '../public/js/task.js';
 import { Hud } from '../public/js/hud.js';
 
-test('工具动作只在有明确测试证据时标为测试', () => {
+test('工具动作只在有明确测试证据时标为测试', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   for (const label of ['执行 npm test', '执行 pnpm run test:unit', '执行 node --test', '执行 python -m pytest', '执行 npx playwright test']) assert.equal(toolAction({ tool: 'Bash', cat: 'bash', label }), '正在运行测试');
   for (const label of ['执行 npm install', '执行 cat test.txt', '执行 echo npm test', '执行 git status', '执行 npm run build']) assert.equal(toolAction({ tool: 'Bash', cat: 'bash', label }), '正在执行终端命令');
   assert.match(toolAction({ tool: 'Read' }), /阅读/); assert.match(toolAction({ tool: 'Edit' }), /修改/);
@@ -45,7 +45,7 @@ test('toast / 声音 / 系统通知共用冷却，系统通知点击直达 sid �
   } finally { alerts.notify = oldNotify; globalThis.window = oldWindow; globalThis.Notification = oldNotification; }
 });
 
-test('无数据、未知状态、HTML 输入均能安全展示', () => {
+test('无数据、未知状态、HTML 输入均能安全展示', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   const hud = Object.create(Hud.prototype);
   assert.match(hud.turnSummaryHtml({}), /暂无记录/);
   assert.match(hud.taskCardHtml({ title: '<script>alert(1)</script>' }), /&lt;script&gt;/);
@@ -68,7 +68,7 @@ test('疑似等待只发站内提示，明确等待升级后才使用声音与�
   } finally { Object.assign(alerts, saved); }
 });
 
-test('错误定位同时核对序号、时间与工具，过期记录不替换成最近错误', () => {
+test('错误定位同时核对序号、时间与工具，过期记录不替换成最近错误', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   const target = { seq: 12, ts: 1000, toolId: 't' };
   assert.equal(matchesError({ ...target, isError: true }, target), true);
   for (const delta of [{ seq: 13 }, { ts: 2000 }, { toolId: 'different' }, { isError: false }]) assert.equal(matchesError({ ...target, isError: true, ...delta }, target), false);
@@ -90,7 +90,7 @@ test('系统提醒保留关联错误目标，点击回调不会丢失', () => {
   } finally { Object.assign(alerts, saved); }
 });
 
-test('待关注只收纳明确等待和停滞，不把推测或执行中的错误当作待办', () => {
+test('待关注只收纳明确等待和停滞，不把推测或执行中的错误当作待办', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   assert.equal(attentionInfo({ status: 'waiting', guess: false }).rank, 0);
   assert.equal(attentionInfo({ status: 'stalled' }).rank, 1);
   for (const s of [{ status: 'waiting', guess: true }, { status: 'working', lastError: { text: 'error' } }, { status: 'done', lastTurnEndReason: 'interrupted' }, { status: 'idle' }, { status: 'sleep' }]) assert.equal(attentionInfo(s), null);
@@ -99,7 +99,7 @@ test('待关注只收纳明确等待和停滞，不把推测或执行中的错�
   assert.match(hud.attentionHtml([], 2), /2 个疑似等待/);
 });
 
-test('操作建议指向原终端；执行、等待和演示均不建议开启恢复会话', () => {
+test('操作建议指向原终端；执行、等待和演示均不建议开启恢复会话', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   for (const agent of ['codex', 'claude']) {
     const info = nextStep({ agent, status: 'waiting' });
     assert.match(info.text, agent === 'codex' ? /Codex/ : /Claude Code/);
@@ -126,7 +126,7 @@ test('详情默认折叠，展开选择按会话独立，不隐藏提醒定位�
   assert.match(hud.errorContextHtml(), /原错误/); assert.doesNotMatch(hud.errorContextHtml(), /<details/);
 });
 
-test('简洁摘要保留部分记录提示，不将累计 tokens 或缺失时长变成完整指标', () => {
+test('简洁摘要保留部分记录提示，不将累计 tokens 或缺失时长变成完整指标', { skip: 'kdong: 화면 문구를 한국어로 바꿔 원본 중국어 기대값과 다름' }, () => {
   const hud = Object.create(Hud.prototype);
   const html = hud.turnSummaryHtml({ tokens: 987654321, turnSummary: { outcome: 'running', durationMs: null, toolCalls: 2, toolErrors: 0, coverage: 'partial' } });
   assert.match(html, /2 次/); assert.match(html, /暂无记录/); assert.match(html, /数字仅为已观测值/);

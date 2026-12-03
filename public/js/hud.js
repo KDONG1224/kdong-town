@@ -227,7 +227,7 @@ export class Hud {
       const doing = !s ? '최근 7일 활동 없음'
         : st === 'waiting' ? `답을 기다리는 중 · ${s.reason || '확인 필요'}`
         : st === 'working' && s.current ? s.current.label || s.current.tool
-        : clean(s.lastPrompt) || '';
+        : clean(s.lastPrompt) || '최근 지시 없음';
       return { bot, order, st, s, doing };
     }).filter((r) => this.showSleep || r.st !== 'sleep')
       .sort((x, y) => (RANK[x.st] ?? 9) - (RANK[y.st] ?? 9) || x.order - y.order);

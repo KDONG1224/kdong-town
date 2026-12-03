@@ -1,5 +1,5 @@
 import { GROUPS } from './groups.js';
-import { sendCommand, queued, setOnQueue } from './command.js';
+import { sendCommand, queued, setOnQueue, resumeQueue } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -57,6 +57,8 @@ const clients = new Map(); // response -> 是否为演示数据流
 const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
 const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
 store.listeners.add((ev) => broadcast('event', ev));
+const isBusy = (proj) => store.snapshot().sessions.some((x) => x.project === proj && x.status === 'working');
+resumeQueue(isBusy);
 setOnQueue((project) => broadcast('command', { project })); // kdong: 채팅 대기 지시 갱신
 demo.listeners.add((ev) => broadcast('event', ev, true));
 setInterval(() => {
@@ -141,7 +143,7 @@ const server = http.createServer(async (req, res) => {
         try { return json(res, p === '/api/agents' ? addAgent(store, body) : { ok: removeAgent(store, String(body.id || '')) }); } catch (e) { return json(res, { error: e.message }, 400); }
       }
       if (p === '/api/command' && !origin) return json(res, { error: 'origin 필요' }, 403);
-      if (p === '/api/command') { const r = await sendCommand(req, body, (proj) => store.snapshot().sessions.some((x) => x.project === proj && x.status === 'working')); return json(res, r, r.status); } // kdong: 지휘
+      if (p === '/api/command') { const r = await sendCommand(req, body, isBusy); return json(res, r, r.status); } // kdong: 지휘
       // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
       if (p === '/api/dispatch' || p === '/api/collaboration/send') return json(res, { error: 'disabled' }, 403);
       if (p === '/api/dispatch') {

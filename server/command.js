@@ -3,6 +3,7 @@
 // 권한: Tailscale serve 가 붙여 주는 로그인 헤더가 KDONG 계정일 때만(로컬 직접 접속·남의 tailnet 기기는 거절).
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import fs from 'node:fs';
 import { BOT_NAME } from './groups.js';
 
 const run = promisify(execFile);
@@ -13,6 +14,12 @@ const queue = new Map(); // 봇(tmux) → 아직 못 넣은 지시들
 let onQueue = () => {};
 export const setOnQueue = (fn) => { onQueue = fn; }; // kdong: 대기열이 바뀌면 SSE 로 알림
 let ticking = null;
+// kdong: 대기열은 파일에도 적어 둔다 — 타운 서버를 재시작해도 못 넣은 지시가 남게
+const QFILE = new URL('../.queue.json', import.meta.url);
+const save = () => { try { fs.writeFileSync(QFILE, JSON.stringify([...queue].filter(([, l]) => l.length))); } catch {} };
+try { for (const [k, l] of JSON.parse(fs.readFileSync(QFILE, 'utf8'))) queue.set(k, l); } catch {}
+/** 서버 켤 때 남은 대기열 이어서 넣기 */
+export function resumeQueue(isBusy) { if ([...queue.values()].some((l) => l.length)) ticking ||= setInterval(() => flush(isBusy), 2000); }
 
 async function promptText(sess) {
   // -e 로 색 정보까지 받아서, 흐리게(ESC[2m) 그려진 글은 뺀다. Claude Code 가 입력창에 흐리게 띄우는 '추천 문장'은
@@ -45,10 +52,10 @@ async function flush(isBusy) {
       const left = await promptText(sess);
       if (left.includes('[KDONG Town 지시]')) continue; // 앞 지시가 아직 입력창에 있다
       if (left) for (let i = 0; i < 3; i++) await run('tmux', ['send-keys', '-t', sess, 'C-e', 'C-u']); // 쓰다 만 찌꺼기
-      const q = list.shift();
+      const q = list.shift(); save();
       await type(sess, q.text);
       onQueue(q.project);
-    } catch { queue.delete(sess); }
+    } catch { queue.delete(sess); save(); }
   }
   if (![...queue.values()].some((l) => l.length)) { clearInterval(ticking); ticking = null; }
 }
@@ -63,8 +70,7 @@ export async function sendCommand(req, body, isBusy = () => false) {
   if (text.length > MAX) return { status: 400, error: `${MAX}자까지` };
   const sess = project.replace(/-agent$/, '');
   try { await run('tmux', ['has-session', '-t', sess]); } catch (e) { return { status: 500, error: `tmux ${sess} 없음` }; }
-  // ponytail: 줄 세우기는 메모리에만. 타운 서버가 재시작되면 못 넣은 지시는 사라진다
-  (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text, ts: Date.now() });
+  (queue.get(sess) || queue.set(sess, []).get(sess)).push({ project, text, ts: Date.now() }); save();
   onQueue(project);
   const waiting = queue.get(sess).length > 1 || isBusy(project);
   await flush(isBusy);
