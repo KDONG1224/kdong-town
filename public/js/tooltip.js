@@ -7,18 +7,25 @@ tip.innerHTML = '<span class="txt"></span><i class="arrow"></i>';
 document.body.appendChild(tip);
 let timer = 0, target = null;
 
+let mx = 0, my = 0;
+addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; if (tip.dataset.state === 'open') place(); }, { passive: true });
+
+/** 마우스 바로 위(자리 없으면 아래)에 띄우고, 마우스를 따라 움직인다 */
+function place() {
+  const t = tip.getBoundingClientRect(), gap = 14;
+  const side = my - t.height - gap > 4 ? 'top' : 'bottom';
+  const x = Math.max(8, Math.min(innerWidth - t.width - 8, mx - t.width / 2));
+  const y = side === 'top' ? my - t.height - gap : my + gap + 8;
+  tip.dataset.side = side;
+  tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  tip.querySelector('.arrow').style.left = `${Math.round(Math.max(10, Math.min(t.width - 10, mx - x)))}px`;
+}
 function show(el) {
   const text = el.dataset.tip;
   if (!text) return;
   tip.querySelector('.txt').textContent = text;
   tip.dataset.state = 'open';
-  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect(), gap = 6;
-  const side = r.top - t.height - gap > 4 ? 'top' : 'bottom';
-  const x = Math.max(8, Math.min(innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2));
-  const y = side === 'top' ? r.top - t.height - gap : r.bottom + gap;
-  tip.dataset.side = side;
-  tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  tip.querySelector('.arrow').style.left = `${Math.round(Math.max(10, Math.min(t.width - 10, r.left + r.width / 2 - x)))}px`;
+  place();
 }
 function hide() { clearTimeout(timer); timer = 0; target = null; tip.dataset.state = 'closed'; }
 
