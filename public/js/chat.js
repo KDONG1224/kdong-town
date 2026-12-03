@@ -98,6 +98,28 @@ export class Chat {
     el.addEventListener('dragleave', (e) => { if (e.target === el) el.classList.remove('drop'); });
     el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); this.addFiles(e.dataTransfer?.files || []); });
     this.filesEl.addEventListener('click', (e) => { const x = e.target.closest('[data-rm]'); if (x) { this.files.splice(+x.dataset.rm, 1); this.drawFiles(); } });
+    // 사진은 새 탭 대신 화면 위 뷰어로. 같은 말풍선의 사진끼리 ←/→ 로 넘긴다
+    this.viewer = document.createElement('div');
+    this.viewer.className = 'img-viewer';
+    this.viewer.hidden = true;
+    this.viewer.innerHTML = '<button class="nav prev" aria-label="이전">‹</button><img alt=""><button class="nav next" aria-label="다음">›</button><button class="x" aria-label="닫기">×</button><span class="cnt"></span>';
+    document.body.appendChild(this.viewer);
+    const vImg = this.viewer.querySelector('img');
+    const showAt = (i) => { this.vi = (i + this.vlist.length) % this.vlist.length; vImg.src = this.vlist[this.vi]; this.viewer.querySelector('.cnt').textContent = this.vlist.length > 1 ? `${this.vi + 1} / ${this.vlist.length}` : ''; this.viewer.classList.toggle('single', this.vlist.length < 2); };
+    const closeV = () => { this.viewer.hidden = true; vImg.removeAttribute('src'); };
+    this.log.addEventListener('click', (e) => {
+      const a = e.target.closest('.att a'); if (!a || !a.querySelector('img')) return;
+      e.preventDefault();
+      this.vlist = [...a.parentElement.querySelectorAll('a img')].map((im) => im.closest('a').href);
+      this.viewer.hidden = false; showAt(this.vlist.indexOf(a.href));
+    });
+    this.viewer.addEventListener('click', (e) => {
+      if (e.target.closest('.prev')) return showAt(this.vi - 1);
+      if (e.target.closest('.next')) return showAt(this.vi + 1);
+      if (e.target === vImg) return;
+      closeV();
+    });
+    addEventListener('keydown', (e) => { if (this.viewer.hidden) return; if (e.key === 'Escape') closeV(); else if (e.key === 'ArrowLeft') showAt(this.vi - 1); else if (e.key === 'ArrowRight') showAt(this.vi + 1); });
     this.openActs = new Set();
     this.log.addEventListener('click', (e) => { const a = e.target.closest('[data-acts] > button'); if (!a) return; const k = a.parentElement.dataset.acts; this.openActs.has(k) ? this.openActs.delete(k) : this.openActs.add(k); this.load(false); });
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
