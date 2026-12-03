@@ -122,7 +122,7 @@ function ensureAgent(id) {
     const hq = world.addHQ(AGENT.hq, T.town ? T.town.hqR : HQ_R, T.town ? [] : spokes, T.town ? [] : PONDS, !!T.town);
     actors.hq = new AgentActor(world, 'hq', hq);
     actors.hq.root.scale.setScalar(2);
-    actors.hq.onClick = (agent) => inspector.openAgent(agent);
+    actors.hq.onClick = () => openBot('control-agent');
     return;
   }
   const D = world.addDistrict(id, AGENT[id], placeDistrict(id), GROUPS[id]?.dir ? DIRS[GROUPS[id].dir][1] : 0);
@@ -132,12 +132,12 @@ function ensureAgent(id) {
   }
   actors[id] = new AgentActor(world, id);
   if (GROUPS[id]?.dir) actors[id].root.visible = false; // kdong: 구역 반장 없음, 소포는 본부로
-  actors[id].onClick = (agent) => inspector.openAgent(agent);
+  actors[id].onClick = () => openBot(GROUPS[id]?.bots?.[0]);
   actors[id].nameEl.tabIndex = 0;
   actors[id].nameEl.setAttribute('role', 'button');
   actors[id].nameEl.setAttribute('aria-label', `보기 ${AGENT[id].name} 현재 작업과 지시`);
   actors[id].nameEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspector.openAgent(id); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBot(GROUPS[id]?.bots?.[0]); }
   });
 }
 const toWorld = (v, D) => { D.group.updateMatrixWorld(true); return D.group.localToWorld(v.clone()); }; // kdong: 회전 반영
@@ -195,13 +195,13 @@ labels.domElement.addEventListener('click', (e) => {
   if (lod) return flyTo(lod.group.position, 75);
   const pill = e.target.closest('.factory-pill');
   const name = world.districts[pill?.dataset.agent]?.slots[pill.dataset.slot];
-  if (pill) inspector.openWorkshop(pill.dataset.agent, name || null);
+  if (pill) openBot(name);
 });
 labels.domElement.addEventListener('keydown', (e) => {
   const pill = e.target.closest('.factory-pill');
   if (pill && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    inspector.openWorkshop(pill.dataset.agent, world.districts[pill.dataset.agent]?.slots[pill.dataset.slot] || null);
+    openBot(world.districts[pill.dataset.agent]?.slots[pill.dataset.slot]);
   }
 });
 
@@ -457,6 +457,8 @@ loadSchedule();
 setInterval(loadSchedule, 60e3);
 
 // ---------- 相机动作 ----------
+// kdong: 3D 에서 건물·본부를 누르면 옛 중앙 패널 대신 그 봇 지휘 창(채팅)을 연다 — 디자인 하나로
+function openBot(project) { if (project) { inspector.close(); chat.open(project); } }
 function flyTo(pos, dist, dur = 1.1) {
   const off = camera.position.clone().sub(controls.target).setLength(dist ?? camera.position.distanceTo(controls.target));
   const to = new THREE.Vector3(pos.x, 0, pos.z);
@@ -798,8 +800,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const p = pick(e.clientX, e.clientY);
   if (!p) return;
   const name = p.kind === 'factory' && world.districts[p.agent].slots[p.slot];
-  if (p.kind === 'factory') inspector.openWorkshop(p.agent, name || null);
-  else if (p.kind === 'agent') inspector.openAgent(p.agent);
+  if (p.kind === 'factory') openBot(name);
+  else if (p.kind === 'agent') openBot(p.agent === 'hq' ? 'control-agent' : GROUPS[p.agent]?.bots?.[0]);
   else if (p.kind === 'parcel') hud.openDetail(p.sid);
   else if (p.kind === 'hub') hud.openTab('events');
   else if (p.kind === 'district' && world.districts[p.agent].lod.visible) flyTo(world.districts[p.agent].group.position, 75);
