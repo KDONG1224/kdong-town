@@ -121,7 +121,10 @@ export class Hud {
     $('toasts').addEventListener('click', (e) => {
       const t = e.target.closest('.toast');
       if (!t) return;
-      if (t.dataset.sid) this.openDetail(t.dataset.sid, t.dataset.eventTarget ? JSON.parse(t.dataset.eventTarget) : null);
+      // kdong: 알림 카드를 누르면 그 봇 지휘 창(채팅)으로. 봇을 모르면 예전처럼 상세
+      const proj = this.snap?.sessions.find((x) => x.id === t.dataset.sid)?.project;
+      if (proj && this.onOpenBot) this.onOpenBot(proj);
+      else if (t.dataset.sid) this.openDetail(t.dataset.sid, t.dataset.eventTarget ? JSON.parse(t.dataset.eventTarget) : null);
       t.remove();
     });
     $('toasts').addEventListener('keydown', (e) => {

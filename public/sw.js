@@ -11,8 +11,8 @@ self.addEventListener('notificationclick', (e) => {
   const url = e.notification.data?.url || '/';
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const w = all[0];
-    if (w) { await w.focus(); w.postMessage({ kind: 'open', url }); return; }
+    // 열린 창이 있으면 먼저 '이 봇 열어' 를 보내고 앞으로. 앞으로 못 가져오면 새로 연다
+    for (const w of all) { try { w.postMessage({ kind: 'open', url }); await w.focus(); return; } catch {} }
     await self.clients.openWindow(url);
   })());
 });

@@ -212,7 +212,9 @@ let first = true;
 function notifySession(message) {
   const epoch = modeEpoch, run = currentRun;
   return alerts.send(message, { toast: (m) => hud.toast(m), open: (sid, target) => {
-    if (epoch === modeEpoch && run === currentRun) hud.openDetail(sid, target);
+    const proj = snap?.sessions.find((x) => x.id === sid)?.project; // kdong: 알림 누르면 그 봇 채팅
+    if (proj && BOT_NAME[proj]) chat.open(proj);
+    else if (epoch === modeEpoch && run === currentRun) hud.openDetail(sid, target);
     else hud.toast({ kind: 'info', title: '이 알림은 만료됨', body: '데이터 모드나 데모 턴이 바뀜, 현재 기록 확인.' });
   } });
 }
@@ -722,7 +724,8 @@ async function setupPush() {
 }
 setupPush();
 // 알림을 눌러 이미 열린 창으로 돌아오면 그 봇 채팅을 연다
-navigator.serviceWorker?.addEventListener('message', (e) => { const b = e.data?.kind === 'open' && new URL(e.data.url, location.href).searchParams.get('bot'); if (b) chat.open(b); });
+// addEventListener 만으로는 메시지 수신이 시작되지 않아서(startMessages 필요) onmessage 로 받는다
+if (navigator.serviceWorker) navigator.serviceWorker.onmessage = ((e) => { const b = e.data?.kind === 'open' && new URL(e.data.url, location.href).searchParams.get('bot'); if (b) chat.open(b); });
 addEventListener('keydown', unlockAudio);
 
 // ---------- 悬停与点击 ----------
