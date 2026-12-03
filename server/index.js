@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { GROUPS } from './groups.js';
 import { sendCommand, queued, setOnQueue, resumeQueue } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
@@ -93,13 +94,33 @@ function readBody(req, limit = 1 << 20) {
   });
 }
 
-function serveFile(res, file, base) {
+// kdong: 정적 파일 — ETag 로 안 바뀐 건 304, 글·모델은 brotli 압축(한 번 만들어 메모리에 둠).
+// 폰에서 Tailscale 로 받으면 4MB 넘는 마을 모델이 매번 새로 내려와 로딩이 길었다.
+const PACK = new Map(); // 파일 → { key, br }
+const BR = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } };
+const SQUEEZE = /\.(js|css|json|html|glb|svg|otf|webmanifest)$/;
+// 서버 켤 때 큰 파일은 미리 압축해 둔다(첫 접속이 압축을 기다리지 않게)
+function warmPack() {
+  const big = ['assets/district.glb', 'assets/props.glb', 'assets/factories.glb', 'assets/trees.glb', 'assets/town.json'].map((f) => path.join(PUBLIC, f));
+  for (const f of big) fs.stat(f, (e, st) => { if (e) return; fs.readFile(f, (e2, buf) => { if (e2) return; zlib.brotliCompress(buf, BR, (e3, br) => { if (!e3) PACK.set(f, { key: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, br }); }); }); });
+}
+function serveFile(res, file, base, req) {
   const resolved = path.resolve(file);
   if (!resolved.startsWith(base + path.sep)) return json(res, { error: 'not found' }, 404);
-  fs.readFile(resolved, (err, buf) => {
-    if (err) return json(res, { error: 'not found' }, 404);
-    res.writeHead(200, { 'content-type': MIME[path.extname(resolved)] || 'application/octet-stream', 'cache-control': base === THREE ? 'max-age=86400' : 'no-cache' });
-    res.end(buf);
+  fs.stat(resolved, (err, st) => {
+    if (err || !st.isFile()) return json(res, { error: 'not found' }, 404);
+    const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const head = { 'content-type': MIME[path.extname(resolved)] || 'application/octet-stream', 'cache-control': base === THREE ? 'max-age=86400' : 'no-cache', etag, vary: 'accept-encoding' };
+    if (req?.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    fs.readFile(resolved, (e2, buf) => {
+      if (e2) return json(res, { error: 'not found' }, 404);
+      if (SQUEEZE.test(resolved) && buf.length > 1024 && /\bbr\b/.test(req?.headers['accept-encoding'] || '')) {
+        let c = PACK.get(resolved);
+        if (!c || c.key !== etag) { c = { key: etag, br: zlib.brotliCompressSync(buf, BR) }; PACK.set(resolved, c); }
+        res.writeHead(200, { ...head, 'content-encoding': 'br' }); return res.end(c.br);
+      }
+      res.writeHead(200, head); res.end(buf);
+    });
   });
 }
 
@@ -218,9 +239,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/jobs') return json(res, isDemo ? [] : listJobs());
 
-    if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE);
-    if (p.startsWith('/vendor/lottie/')) { const L = path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'); return serveFile(res, path.join(L, p.slice(15)), L); } // kdong: 스플래시 로띠
-    return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC);
+    if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE, req);
+    if (p.startsWith('/vendor/lottie/')) { const L = path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'); return serveFile(res, path.join(L, p.slice(15)), L, req); } // kdong: 스플래시 로띠
+    return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC, req);
   } catch (e) {
     if (e instanceof CollaborationError) return json(res, { error: e.message }, e.status);
     console.error(e);
@@ -228,4 +249,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`[agent-town] http://localhost:${PORT}`));
+server.listen(PORT, '127.0.0.1', () => { console.log(`[agent-town] http://localhost:${PORT}`); warmPack(); });
