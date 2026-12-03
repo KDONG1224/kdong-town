@@ -244,7 +244,7 @@ export class Hud {
       .sort((x, y) => (y.s?.lastActivity || 0) - (x.s?.lastActivity || 0) || x.order - y.order); // kdong: 최근 활동순
     const hidden = Object.values(GROUPS).flatMap((G) => G.bots).length - rows.length;
     const html = rows.map((r) => `<button type="button" class="bot-row ${r.st}" data-bot="${r.bot}">
-        <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}${unread(r.bot, this.snap.sessions) ? '<i class="new-badge" title="안 읽은 답">새 답</i>' : ''}</span><span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>
+        <span class="name">${esc(BOT_NAME[r.bot] || r.bot)}${unread(r.bot, this.snap.sessions) ? '<i class="new-badge" title="안 읽은 답">새 답</i>' : ''}</span>${r.st === 'working' ? '<span class="st working"><i class="spin" aria-hidden="true"></i>작업 중</span>' : `<span class="st" style="--c:${STATUS[r.st]?.color || '#9aa0a6'}">${STATUS[r.st]?.text || ''}</span>`}
         <span class="doing">${esc(r.doing)}</span><span class="ago">${r.s ? fmtAgo(r.s.lastActivity, now) : ''}</span></button>`).join('')
       + (hidden ? `<div class="hidden-tip">쉬는 봇 ${hidden}개 숨김 · 위 "잠듦 표시"로 보기</div>` : '');
     this.put('sessions', html || '<div class="empty-tip">봇 없음</div>');
