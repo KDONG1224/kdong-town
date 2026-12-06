@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, mesh, S, C, B, Y } from './animals.js';
-import { DOT } from './world.js';
+import { DOT, T } from './world.js';
 
 const BULB = ['#ff4a4a', '#ffd23f', '#4ad9ff', '#7dff6a', '#ff8ad8', '#ffffff'].map((c) => new THREE.Color(c));
 const now = new Date();
@@ -154,6 +154,7 @@ export class Decor {
 
   /** 집 처마 전구: 지붕 상자의 아래 둘레를 따라(구역이 생길 때 main 이 부른다) */
   addWing(d) {
+    this.addHub(d);
     for (const f of d.factories || []) {
       f.roof.geometry.computeBoundingBox();
       const b = f.roof.geometry.boundingBox, y = b.min.y + 0.05, pts = [];
@@ -171,11 +172,53 @@ export class Decor {
     }
   }
 
+  /** 중계소 효과: 바닥 테두리 빛 점 띠(늘 천천히 돎) + 돔 꼭대기 빛 왕관 + 일할 땐 퍼지는 물결·도는 빛 구슬 */
+  addHub(d) {
+    const [hx, hz] = T.town.wings[d.agent].hub, R = T.hub.r, acc = new THREE.Color(d.accent || '#ffb066'), white = new THREE.Color('#fff6e0');
+    const root = new THREE.Group();
+    root.position.set(hx, 0, hz);
+    const ring = (n, r, y, size) => {
+      const g = new THREE.BufferGeometry(), pos = [], col = [];
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = i % 4 ? acc : white; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); col.push(c.r, c.g, c.b); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      return new THREE.Points(g, new THREE.PointsMaterial({ size, map: DOT, vertexColors: true, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    };
+    const rim = ring(64, R + 0.55, T.beltY + 0.35, 8), crown = ring(20, 1.3, T.beltY + R * 0.74, 8); // 테두리 띠는 받침대 위로
+    const add = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending });
+    const pulses = [0, 0.5].map((ph) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 64).rotateX(-Math.PI / 2), add(acc)); m.position.y = 0.15; m.userData.ph = ph; return m; });
+    const orbs = [0, 1, 2].map((i) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, color: i ? acc : white, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); o.scale.setScalar(1.4); o.userData.ph = (i / 3) * Math.PI * 2; return o; });
+    root.add(rim, crown, ...pulses, ...orbs);
+    this.group.add(root);
+    (this.hubs ||= []).push({ d, rim, crown, pulses, orbs, R, a: 0 });
+  }
+
+  hubFx(t, night) {
+    const dt = Math.min(0.1, t - (this.hubT ?? t)); this.hubT = t;
+    for (const h of this.hubs || []) {
+      const spin = h.d.hubSpin ?? 0.05, busy = (h.d.lastTransit || 0) > 0, on = spin >= 0.2; // 0.05 쉼 · 0.2 봇 활동 · 0.6 물건 오가는 중
+      h.a += dt * (0.3 + spin * 3);
+      h.rim.rotation.y = h.a; h.crown.rotation.y = -h.a * 1.6;
+      h.rim.material.opacity = (0.6 + night * 0.4) * (on ? 1 : 0.75) * (0.85 + 0.15 * Math.sin(t * 3));
+      h.crown.material.opacity = on ? 0.7 + night * 0.3 : 0.45 + night * 0.3;
+      for (const p of h.pulses) {
+        const ph = (t * (busy ? 0.6 : 0.35) + p.userData.ph) % 1;
+        p.scale.setScalar(h.R * (0.9 + ph * 0.9)); p.material.opacity = (busy ? 0.65 : on ? 0.35 : 0.14) * (1 - ph);
+      }
+      for (const o of h.orbs) {
+        const a = h.a * 1.4 + o.userData.ph;
+        o.position.set(Math.cos(a) * h.R * 0.85, 2.2 + Math.sin(t * 2 + o.userData.ph) * 0.6, Math.sin(a) * h.R * 0.85);
+        o.material.opacity = busy ? 0.95 : on ? 0.45 : 0;
+      }
+    }
+  }
+
   /** 전구 반짝임 + 별 숨쉬기. 밤일수록 밝게 */
   update(t) {
     const night = this.world.env?.night ?? 0, base = 0.45 + night * 0.55;
     this.winGlow.opacity = night * 0.9;
     this.yard.opacity = night * 0.32;
+    this.hubFx(t, night);
     if (!XMAS) return;
     const u = this.tree.userData;
     u.star.rotation.y = t * 0.6;
