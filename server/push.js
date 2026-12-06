@@ -20,7 +20,12 @@ export const publicKey = () => vapid.publicKey;
 export function subscribe(sub) {
   if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return { status: 400, error: '구독 정보가 이상해요' };
   const isNew = !subs.some((x) => x.endpoint === sub.endpoint);
-  subs = subs.filter((x) => x.endpoint !== sub.endpoint).concat({ endpoint: sub.endpoint, keys: sub.keys });
+  const device = typeof sub.device === 'string' ? sub.device.slice(0, 64) : '';
+  const host = new URL(sub.endpoint).host;
+  // 같은 기기의 옛 구독은 지운다(아이폰은 구독이 바뀌어도 옛 주소로도 계속 배달돼 알림이 두 번 왔다).
+  // ponytail: id 없는 옛 구독은 같은 푸시 서비스면 같이 지운다 — 다른 기기는 Town 을 한 번 열면 다시 등록된다
+  subs = subs.filter((x) => x.endpoint !== sub.endpoint && !(device && (x.device === device || (!x.device && new URL(x.endpoint).host === host))))
+    .concat({ endpoint: sub.endpoint, keys: sub.keys, device });
   save();
   // 처음 연결된 기기엔 확인용 알림 한 번
   if (isNew) webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify({ title: 'KDONG Town', body: '이 기기로 알림이 연결됐어요', tag: 'hello', url: '/' })).catch(() => {});

@@ -712,6 +712,8 @@ addEventListener('click', () => { if ('Notification' in window && Notification.p
   document.getElementById('push-later').onclick = () => { ask.hidden = true; try { sessionStorage.setItem('kdong:pushLater', '1'); } catch {} };
 }
 // kdong: 폰 푸시 — 서비스 워커 등록 후, 알림이 허용돼 있으면 구독을 서버에 알린다(Town 을 닫아도 알림이 오게)
+// 기기마다 고정 id — 같은 기기가 새 구독을 받으면 옛 구독을 서버가 지워서 알림이 두 번 오지 않게
+const deviceId = () => { try { let d = localStorage.getItem('kdong:device'); if (!d) localStorage.setItem('kdong:device', (d = crypto.randomUUID())); return d; } catch { return ''; } };
 async function setupPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
   try {
@@ -726,7 +728,7 @@ async function setupPush() {
       const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4));
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
     }
-    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sub) });
+    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sub.toJSON(), device: deviceId() }) });
   } catch (e) { console.warn('push', e); }
 }
 setupPush();
