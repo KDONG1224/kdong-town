@@ -354,7 +354,7 @@ export class World {
     this.rain.frustumCulled = false;
     this.rain.visible = false;
 
-    const SN = 3000;
+    const SN = 9000; // kdong: 넓게 펼쳐도 듬성하지 않게
     const sp = new Float32Array(SN * 3);
     this.snowSeed = new Float32Array(SN);
     for (let i = 0; i < SN; i++) {
@@ -461,6 +461,7 @@ export class World {
     }
     this.rain.position.set(target.x, 0, target.z);
     this.snow.position.set(target.x, 0, target.z);
+    { const k = clamp(this.camDist / 35, 1, 8); this.snow.scale.setScalar(k); this.snow.material.size = 0.8 * k; } // kdong: 멀리서 봐도 화면 전체에 내리게(바깥 숲까지), 송이도 같이 키운다
 
     if (this.rain.visible) {
       const a = this.rain.geometry.attributes.position.array;
