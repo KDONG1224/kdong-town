@@ -17,7 +17,11 @@ export async function usage() {
   if (!token) return { error: '로그인 정보를 못 읽음' };
   try {
     const r = await fetch('https://api.anthropic.com/api/oauth/usage', { headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20', 'User-Agent': 'kdong-town' }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return { error: r.status === 401 ? '로그인 갱신 대기' : `한도 조회 실패 ${r.status}` };
+    if (!r.ok) { // 실패도 1분은 다시 묻지 않는다(429 를 키우지 않게). 직전 값이 있으면 그걸 보여 준다
+      const err = { error: r.status === 401 ? '로그인 갱신 대기' : r.status === 429 ? '잠시 뒤 다시 확인' : `한도 조회 실패 ${r.status}` };
+      cache = { at: Date.now(), data: cache.data && !cache.data.error ? cache.data : err };
+      return cache.data;
+    }
     const j = await r.json();
     const data = { session: pick(j.five_hour), week: pick(j.seven_day), opus: pick(j.seven_day_opus), sonnet: pick(j.seven_day_sonnet), at: Date.now() };
     cache = { at: Date.now(), data };

@@ -6,7 +6,7 @@ import { World, loadTown, releaseTextures, T, addTownStatic, makeWing, fxUntil }
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { AnimalSystem } from './animals.js';
-import { Decor } from './decor.js';
+import { Decor, XMAS } from './decor.js';
 import { startUsage } from './usage.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
@@ -453,6 +453,7 @@ function applyEnv() {
   if (prefs.time === 'night') night = 1;
   const kind = prefs.weather === 'auto' ? weather?.kind || 'partly' : prefs.weather;
   world.setEnv({ night, day, kind });
+  if (XMAS && T.town) world.target.snow = Math.max(world.target.snow, 0.7); // kdong: 크리스마스 철엔 늘 눈이 조금씩
   document.body.classList.toggle('night', night > 0.5);
   hud.setWeather(weather, prefs.weather === 'auto' ? null : WEATHER_NAME[prefs.weather]);
   hud.setToggle('weather', prefs.weather !== 'auto', prefs.weather === 'auto' ? '날씨: 실황' : `날씨: ${WEATHER_NAME[prefs.weather]}`);

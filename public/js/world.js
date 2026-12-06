@@ -363,7 +363,7 @@ export class World {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.38, map: radialTex(), transparent: true, opacity: 0, depthWrite: false, color: '#ffffff' }));
+    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.0, map: radialTex(), transparent: true, opacity: 0, depthWrite: false, color: '#ffffff' }));
     this.snow.frustumCulled = false;
     this.snow.visible = false;
 
@@ -817,7 +817,7 @@ export function addTownStatic(world) {
   dome.material = world.glass;
   dome.renderOrder = 2;
   g.add(dome);
-  g.add(forest(K.trees.filter((_, i) => ((i * 2654435761) >>> 0) % 100 < 35))); // kdong: 마을 안 나무 35%만(덜 빽빽하게, 항상 같은 절반)
+  g.add(forest(K.trees.filter((t, i) => ((i * 2654435761) >>> 0) % 100 < 35 && Math.hypot(t[1] - 15, t[2] - 15) > 9))); // 크리스마스 트리 자리(15,15)는 비움 // kdong: 마을 안 나무 35%만(덜 빽빽하게, 항상 같은 절반)
   for (const [lx, ly, lz] of K.lamps) {
     const s = new THREE.Sprite(world.glowMat);
     s.position.set(lx, ly - 0.05, lz); s.scale.setScalar(1.6);
