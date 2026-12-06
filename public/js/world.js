@@ -160,6 +160,10 @@ function noise2(x, z) {
   return (h(0, 0) * (1 - sx) + h(1, 0) * sx) * (1 - sz) + (h(0, 1) * (1 - sx) + h(1, 1) * sx) * sz;
 }
 
+// kdong: 나무마다 색을 조금씩 다르게(짙은 초록·연두·누런 잎·드물게 단풍) — 같은 모델이라도 덜 단조롭게
+const TINTS = ['#ffffff', '#ffffff', '#e6f2d8', '#cfe0b8', '#e8efc8', '#b9d2a8', '#ffe2b0', '#f6c99a'].map((c) => new THREE.Color(c));
+const treeTint = (seed) => { const r = ((Math.sin(seed) * 43758.5453) % 1 + 1) % 1; return TINTS[r < 0.015 ? 7 : r < 0.04 ? 6 : Math.floor(r * 6) % 6]; };
+
 /** 按 town.json 的清单把树摆出来：매개원래型월批实例，월회绘制 */
 function forest(list) {
   const by = new Map();
@@ -169,7 +173,7 @@ function forest(list) {
   for (const [idx, items] of by) {
     const src = MODELS[`tree${idx}`];
     const im = new THREE.InstancedMesh(src.geometry, src.material, items.length);
-    items.forEach(([, x, z, ry, sc, sy], i) => im.setMatrixAt(i, m.compose(p.set(x, 0, z), q.setFromEuler(e.set(0, ry, 0)), s.set(sc, sy, sc))));
+    items.forEach(([, x, z, ry, sc, sy], i) => { im.setMatrixAt(i, m.compose(p.set(x, 0, z), q.setFromEuler(e.set(0, ry, 0)), s.set(sc, sy, sc))); im.setColorAt(i, treeTint(x * 7.3 + z * 13.1)); });
     im.computeBoundingSphere();
     g.add(im);
   }
@@ -326,12 +330,13 @@ export class World {
         const im = this.trees[idx];
         if (!im || im.count >= 6000 || nb >= 16000) continue;
         const k = 0.8 + size * 0.55;
+        im.setColorAt(im.count, treeTint(x * 7.3 + z * 13.1));
         im.setMatrixAt(im.count++, m.compose(p.set(x, 0, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(k, k * (0.9 + tall * 0.25), k)));
         // 影子顺着阳光方向（往右후方）拉长，和街区里烘焙的树影월致
         this.blobs.setMatrixAt(nb++, m.compose(p.set(x + 0.9 * k, 0.03, z - 0.45 * k), q.setFromEuler(e.set(0, 0.42, 0)), sc.set(k * (idx === 6 ? 1.8 : 3.4), 1, k * (idx === 6 ? 1.4 : 2.2))));
       }
     }
-    for (const im of [...this.trees, this.blobs]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    for (const im of [...this.trees, this.blobs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); }
     this.blobs.count = nb;
   }
 
@@ -404,6 +409,7 @@ export class World {
     if (!shade.equals(this.shade)) {
       this.shade.copy(shade);
       for (const m of baked) m.color.copy(m.userData.tint).multiply(shade);
+      this.winOff.color.lerp(col('#ffc35e'), n * 0.95); // kdong: 밤엔 쉬는 집도 창에 불이 켜진다
     }
     const bg = col('#cfe6c4').lerp(col('#c3cac9'), gray * 0.8).lerp(col('#1d2547'), n);
     if (this.flash > 0) bg.lerp(col('#e9ecff'), this.flash * 0.6);
@@ -741,7 +747,7 @@ export class District {
 const FX_COLOR = new THREE.Color('#ff8a3d');
 const FACTORY_SCALE = 1.35;
 const WIN_WORK = new THREE.MeshBasicMaterial({ color: '#ffe3a3', toneMapped: false }); // 일하는 중 깜빡이는 창
-const DOT = (() => { // 불티용 동그란 빛 점
+export const DOT = (() => { // 불티용 동그란 빛 점
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');

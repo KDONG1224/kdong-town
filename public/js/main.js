@@ -6,6 +6,7 @@ import { World, loadTown, releaseTextures, T, addTownStatic, makeWing, fxUntil }
 import { AgentActor } from './agents.js';
 import { ParcelSystem } from './parcels.js';
 import { AnimalSystem } from './animals.js';
+import { Decor } from './decor.js';
 import { startUsage } from './usage.js';
 import { Hud } from './hud.js';
 import { Inspector } from './inspector.js';
@@ -81,6 +82,7 @@ const world = new World();
 if (T.town) addTownStatic(world); // kdong: 마을 전체를 한 판으로 구운 배치
 const npcs = new NpcSystem(world); // kdong: 상태를 보여 주는 NPC
 const animals = T.town ? new AnimalSystem(world, T.town.ponds || []) : null; // kdong: 돌아다니는 동물
+const decor = T.town ? new Decor(world, T.town.ponds || []) : null; // kdong: 꽃·전나무·크리스마스 트리·처마 전구
 let chat = null; // kdong: 지휘 채팅(아래에서 만든다)
 const actors = {};
 const parcels = new ParcelSystem(world, actors);
@@ -115,7 +117,7 @@ function ensureAgent(id) {
   if (world.districts[id] || actors[id]) return;
   if (!AGENT[id]) setAgents([{ id }]);
   if (T.town && T.town.wings[id]) { // kdong: 통째로 구운 마을의 구역
-    makeWing(world, id, AGENT[id]);
+    decor?.addWing(makeWing(world, id, AGENT[id]));
     actors[id] = new AgentActor(world, id);
     actors[id].root.visible = false;
     return;
@@ -960,6 +962,7 @@ function loop(now) {
   parcels.update(dt, t);
   npcs.update(dt, t);
   animals?.update(dt, t);
+  decor?.update(t);
   renderer.render(world.scene, camera);
   labels.render(world.scene, camera);
   if (now - lastMap > 250) { lastMap = now; drawMinimap(); }

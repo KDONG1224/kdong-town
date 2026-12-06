@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // 마을은 조명 없이 구운 색이라 Lambert 는 새까매진다 → 면 방향으로 명암을 정점 색에 직접 굽는다
 const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 const SUN = new THREE.Vector3(0.4, 0.85, 0.35).normalize();
-function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const g = geo.clone().toNonIndexed();
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
   g.computeVertexNormals();
@@ -17,9 +17,9 @@ function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, s
   g.deleteAttribute('uv');
   return g;
 }
-const S = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h), B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const C = (r, h, n = 6) => new THREE.ConeGeometry(r, h, n), Y = (r, h) => new THREE.CylinderGeometry(r, r, h, 5);
-const mesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), MAT); m.castShadow = true; return m; };
+export const S = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h), B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+export const C = (r, h, n = 6) => new THREE.ConeGeometry(r, h, n), Y = (r, h) => new THREE.CylinderGeometry(r, r, h, 5);
+export const mesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), MAT); m.castShadow = true; return m; };
 
 // 앞쪽 = +z
 const MAKE = {
