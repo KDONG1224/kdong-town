@@ -43,7 +43,8 @@ const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(
 
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
 function mine(text) {
-  const t = text.trim();
+  // 여러 줄 지시는 붙여넣기로 들어가서 Claude Code 가 <pasted_content id=..> 로 감싸 기록한다 — 껍질만 벗긴다
+  const t = text.replace(/<pasted_content id="[^"]*">\n?([\s\S]*?)\n?<\/pasted_content id="[^"]*">/g, '$1').trim();
   const at = t.indexOf(PREFIX);
   if (at >= 0 && at < 80) return { via: '타운', text: t.slice(at + PREFIX.length) }; // 앞에 남은 입력 찌꺼기는 버린다
   const m = t.match(/^<channel ([^>]*)>([\s\S]*?)<\/channel>/);

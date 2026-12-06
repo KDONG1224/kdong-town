@@ -233,7 +233,7 @@ export class Hud {
     if (!this.snap) return;
     const now = this.snap.now;
     const RANK = { waiting: 0, stalled: 1, working: 2, done: 3, idle: 4, sleep: 5 };
-    const clean = (t) => String(t || '').replace(/<channel [^>]*>/g, '').replace(/<\/channel>/g, '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/\s+/g, ' ').trim();
+    const clean = (t) => String(t || '').replace(/<channel [^>]*>/g, '').replace(/<\/channel>/g, '').replace(/<\/?pasted_content[^>]*>/g, '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/\s+/g, ' ').trim();
     const rows = Object.values(GROUPS).flatMap((G) => G.bots).map((bot, order) => {
       const ss = this.snap.sessions.filter((x) => x.project === bot).sort((x, y) => talkAt(y) - talkAt(x));
       const st = ss.reduce((m, x) => ((RANK[x.status] ?? 9) < (RANK[m] ?? 9) ? x.status : m), 'sleep');
