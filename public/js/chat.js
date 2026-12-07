@@ -4,7 +4,8 @@ import { GROUPS, BOT_NAME } from './groups.js';
 import { STATUS, esc, markSeen, unread, talkAt } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
-/** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선). 먼저 이스케이프해서 안전하다 */
+/** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선·표). 먼저 이스케이프해서 안전하다
+ * 줄은 div 로 — span 이면 복사해 붙일 때 줄바꿈이 사라졌다 */
 function md(src) {
   const inline = (s) => s
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -12,16 +13,27 @@ function md(src) {
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
     .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   const out = [];
-  let list = null;
-  for (const raw of esc(src).split('\n')) {
-    const li = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
-    if (li) { (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
+  let list = null, table = null;
+  const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const flush = () => {
     if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    if (table) {
+      const [head, ...rows] = table.filter((r) => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r) || !r.includes('-')); // 구분줄(|---|) 빼기
+      const td = (r, t) => `<tr>${cells(r).map((c) => `<${t}>${inline(c)}</${t}>`).join('')}</tr>`;
+      out.push(`<div class="tbl"><table><thead>${td(head, 'th')}</thead><tbody>${rows.map((r) => td(r, 'td')).join('')}</tbody></table></div>`);
+      table = null;
+    }
+  };
+  for (const raw of esc(src).split('\n')) {
+    if (/^\s*\|.*\|\s*$/.test(raw)) { if (list) flush(); (table ||= []).push(raw); continue; }
+    const li = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+    if (li) { if (table) flush(); (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
+    flush();
     if (/^\s*(---+|\*\*\*+)\s*$/.test(raw)) out.push('<hr>');
-    else if (/^#{1,4}\s+/.test(raw)) out.push(`<b class="h">${inline(raw.replace(/^#{1,4}\s+/, ''))}</b>`);
-    else out.push(raw.trim() ? `<span>${inline(raw)}</span>` : '<span class="gap"></span>');
+    else if (/^#{1,4}\s+/.test(raw)) out.push(`<div class="h">${inline(raw.replace(/^#{1,4}\s+/, ''))}</div>`);
+    else out.push(raw.trim() ? `<div>${inline(raw)}</div>` : '<div class="gap"></div>');
   }
-  if (list) out.push(`<ul>${list.join('')}</ul>`);
+  flush();
   return out.join('');
 }
 
