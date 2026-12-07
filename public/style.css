@@ -748,3 +748,7 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 .chat-usage { padding: 4px 12px; font-size: 11px; color: #5b6472; background: #fff; border-top: 1px solid rgba(60, 66, 80, 0.08); font-variant-numeric: tabular-nums; }
 .chat-usage:empty { display: none; }
 .chat-usage.warn { color: #c2571a; } .chat-usage.bad { color: #d0342a; font-weight: 600; }
+
+/* kdong: 오른쪽 변은 대화창 스크롤바가 차지해서 크기 조절이 안 잡혔다 — 그 위에 얇은 손잡이를 덮는다(PC만) */
+.chat-panel .grip-r { position: absolute; top: 0; right: 0; bottom: 0; width: 10px; z-index: 5; }
+@media (max-width: 700px) { .chat-panel .grip-r { display: none; } }
