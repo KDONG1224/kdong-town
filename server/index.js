@@ -25,11 +25,12 @@ import { Collaboration, CollaborationError } from './collaboration.js';
 const PORT = +(process.env.PORT || 4317);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
+const LOCAL_GROUPS = path.join(ROOT, 'local', 'groups.js');
 const THREE = path.join(ROOT, 'node_modules', 'three');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
-// kdong: tailscale serve 로 들어오는 이름 허용 (TOWN_HOSTS=oracle-wonsik.taild3d17a.ts.net)
-for (const h of (process.env.TOWN_HOSTS || 'oracle-wonsik.taild3d17a.ts.net').split(',').filter(Boolean)) { HOSTS.add(h); ORIGINS.add(`https://${h}`); }
+// kdong: tailscale serve 로 들어오는 이름 허용 (TOWN_HOSTS=내기기.tailnet.ts.net, 쉼표로 여러 개)
+for (const h of (process.env.TOWN_HOSTS || '').split(',').filter(Boolean)) { HOSTS.add(h); ORIGINS.add(`https://${h}`); }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
 
@@ -246,6 +247,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p.startsWith('/vendor/three/')) return serveFile(res, path.join(THREE, p.slice(14)), THREE, req);
     if (p.startsWith('/vendor/lottie/')) { const L = path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player'); return serveFile(res, path.join(L, p.slice(15)), L, req); } // kdong: 스플래시 로띠
+    if (p === '/js/groups.js' && fs.existsSync(LOCAL_GROUPS)) return serveFile(res, LOCAL_GROUPS, path.dirname(LOCAL_GROUPS), req); // kdong: 내 봇 표(local/groups.js, 저장소 밖)
     return serveFile(res, path.join(PUBLIC, p === '/' ? 'index.html' : p), PUBLIC, req);
   } catch (e) {
     if (e instanceof CollaborationError) return json(res, { error: e.message }, e.status);

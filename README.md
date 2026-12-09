@@ -1,10 +1,12 @@
 # KDONG Town
 
-서버에서 도는 Claude Code 봇 14개가 지금 무엇을 하는지 3D 마을로 보고, 채팅창에서 바로 지시하는 개인용 웹 앱(PWA)입니다.
+서버에서 도는 Claude Code 봇들이 지금 무엇을 하는지 3D 마을로 보고, 채팅창에서 바로 지시하는 개인용 웹 앱(PWA)입니다.
 
 오픈소스 [agent-town](https://github.com/3679qwerr/agent-town)(MIT)을 포크해 한국어화하고, 봇 지휘·채팅·폰 알림 중심으로 다시 만들었습니다.
 
-> 비공개 저장소입니다. 소스에 소유자 계정, Tailscale 주소, 실제 봇 구성이 들어 있으니 공개 저장소로 옮기지 마세요.
+**데모**: https://demo.dongniank.com (가짜 봇이 일하는 모습만 보입니다)
+
+> ⚠️ 이 앱은 봇의 tmux 세션에 글을 넣어 명령을 실행시킬 수 있습니다. 반드시 [Tailscale](https://tailscale.com) 같은 사설망 안에서만 여세요. 인터넷에 그대로 열면 서버를 내주는 것과 같습니다.
 
 <p align="center"><img src="docs/kdong-town.png" alt="KDONG Town 마을 화면(공개 데모, 가짜 봇)" width="100%"></p>
 
@@ -32,9 +34,9 @@ server/            Node.js HTTP + SSE. 봇 기록(~/.claude/projects/*.jsonl) �
   usage.js         Claude 사용 한도
   mcp.js           봇 켜짐·꺼짐, MCP 연결 상태
 public/            화면(바닐라 JS + Three.js), 3D 에셋, PWA
-  js/groups.js     구역·봇 이름 표 (봇을 추가하면 여기에)
+  js/groups.js     구역·봇 이름 표 예시(공개 데모도 이 가짜 봇을 씀)
   js/chat.js       채팅 패널
-demo/groups.js     공개 데모용 가짜 봇 표
+local/groups.js    내 봇 표 (직접 만듦, 저장소에 안 올라감)
 tools/bake_town.py Blender 마을 굽기 스크립트
 Dockerfile.demo    공개 데모 이미지
 ```
@@ -51,23 +53,41 @@ npm start           # 127.0.0.1:4317
 npm test
 ```
 
-서버에서는 tmux 세션 `town`에서 돌립니다.
+### 내 봇 연결하기
+
+이 앱은 이런 구성을 전제로 합니다.
+
+- 봇마다 tmux 세션 하나에서 Claude Code가 돌고, 프로젝트 폴더는 `~/projects/<이름>-agent`, tmux 세션 이름은 `<이름>`.
+- Claude Code 대화 기록은 `~/.claude/projects/` 에 쌓임(기본값).
+
+1. `public/js/groups.js` 를 `local/groups.js` 로 복사하고, 구역별 `bots`(프로젝트 폴더 이름)와 `BOT_NAME`(화면 이름)을 내 봇으로 바꿉니다. `hq` 의 첫 봇이 지휘(채팅 기본 방)입니다.
+2. 저장소 폴더에 `.env` 를 만듭니다(저장소에 안 올라감).
+
+```bash
+TOWN_OWNER=me@example.com              # 지시·첨부·관리를 허용할 Tailscale 로그인
+TOWN_HOSTS=my-server.tailnet.ts.net    # tailscale serve 로 들어오는 주소
+TOWN_PUSH_SUB=https://my-server.tailnet.ts.net
+```
+
+3. `npm start` 후 `sudo tailscale serve --bg http://127.0.0.1:4317`.
+
+`TOWN_OWNER` 가 비어 있으면 지시·첨부·관리는 전부 막힙니다(보기만 됨).
 
 | 환경 변수 | 기본값 | 뜻 |
 |---|---|---|
 | `PORT` / `HOST` | `4317` / `127.0.0.1` | 듣는 주소 |
-| `TOWN_HOSTS` | Tailscale 주소 | 허용할 접속 호스트 이름(쉼표 구분) |
-| `TOWN_OWNER` | 소유자 Google 계정 | 지시·첨부·관리를 허용할 Tailscale 로그인 |
-| `TOWN_PUSH_SUB` | Tailscale 주소 | Web Push 연락처(https 주소) |
+| `TOWN_HOSTS` | 없음 | 허용할 접속 호스트 이름(쉼표 구분) |
+| `TOWN_OWNER` | 없음 | 지시·첨부·관리를 허용할 Tailscale 로그인 |
+| `TOWN_PUSH_SUB` | `mailto:admin@example.com` | Web Push 연락처. 애플은 https 주소를 권장 |
 | `AT_CITY` / `AT_LAT` / `AT_LON` | — | 날씨 위치 |
 
-저장소 밖에 두는 파일(gitignore): `.vapid.json`(푸시 키), `.push.json`(구독), `.queue.json`(지시 대기열), `uploads/`(첨부).
+저장소 밖에 두는 파일(gitignore): `.env`, `local/`, `.vapid.json`(푸시 키), `.push.json`(구독), `.queue.json`(지시 대기열), `uploads/`(첨부).
 
 ## 배포
 
 | | 주소 | 접근 | 방식 |
 |---|---|---|---|
-| 본 Town | Tailscale 주소 | 소유자만 | `tailscale serve` → 127.0.0.1:4317 |
+| 본 Town | Tailscale 사설 주소 | 소유자만 | `tailscale serve` → 127.0.0.1:4317 |
 | 공개 데모 | https://demo.dongniank.com | 누구나 | Caddy(Let's Encrypt) → Docker `town-demo` 127.0.0.1:4318 |
 
 **본 Town은 인터넷에 직접 열지 않습니다.** 봇 대화 전체가 보이고, 지시 기능으로 서버에서 명령이 실행될 수 있기 때문입니다. 지시·첨부·관리는 Tailscale이 붙여 주는 로그인 헤더가 `TOWN_OWNER`일 때만 허용합니다.
@@ -79,7 +99,7 @@ npm test
 - 별도 서버 파일(`server/demo-only.js`)이 가짜 봇 9개를 무작위로 일하게 합니다. GET `state`·`stream`·`online` 외 모든 API는 403.
 - 컨테이너에는 홈 폴더·봇 기록·설정을 연결하지 않습니다.
 - 채팅은 화면 모양만 보이고 말풍선은 회색 막대입니다(글자 없음, 입력 막음).
-- 이미지 빌드 때 실제 봇 이름·계정·주소가 남아 있으면 빌드가 실패합니다.
+- 이미지에는 `local/`·`.env` 를 넣지 않고, 메일·사설 주소·홈 경로가 남아 있으면 빌드가 실패합니다.
 - 라이선스 고지는 `/LICENSE.txt`.
 
 ```bash
@@ -98,8 +118,11 @@ docker run -d --name town-demo --restart unless-stopped -p 127.0.0.1:4318:4318 t
 - PWA·폰 푸시·사용 한도·켜짐 표시·관리 탭
 - 공개 데모 서버와 Docker 이미지
 
-원본 업데이트를 볼 때는 `git fetch upstream`(3679qwerr/agent-town). 올리는 곳은 `origin`(이 저장소)뿐입니다.
 
 ## 라이선스
 
 [MIT](LICENSE) — 원본 저작권 © 2026 3679qwerr. 함께 쓰는 라이브러리 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+**English** — KDONG Town is a Korean fork of [agent-town](https://github.com/3679qwerr/agent-town): a 3D village PWA for watching and commanding a fleet of Claude Code bots running in tmux, with chat, web push and a public demo. Run it only inside a private network such as Tailscale.

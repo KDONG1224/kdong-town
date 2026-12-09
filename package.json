@@ -20,7 +20,7 @@
   "homepage": "https://github.com/3679qwerr/agent-town#readme",
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test",
     "demo": "node scripts/demo.js",
     "hooks:install": "node scripts/install-hooks.js",

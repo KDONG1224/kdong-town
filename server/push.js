@@ -11,7 +11,7 @@ const load = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } 
 let vapid = load(KEYS, null);
 if (!vapid) { vapid = webpush.generateVAPIDKeys(); fs.writeFileSync(KEYS, JSON.stringify(vapid), { mode: 0o600 }); }
 // 연락처(sub)는 애플이 'localhost' 메일을 BadJwtToken 으로 거절해서 실제 https 주소로
-webpush.setVapidDetails(process.env.TOWN_PUSH_SUB || 'https://oracle-wonsik.taild3d17a.ts.net', vapid.publicKey, vapid.privateKey);
+webpush.setVapidDetails(process.env.TOWN_PUSH_SUB || 'mailto:admin@example.com', vapid.publicKey, vapid.privateKey);
 let subs = load(SUBS, []);
 const save = () => fs.writeFileSync(SUBS, JSON.stringify(subs), { mode: 0o600 });
 

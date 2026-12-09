@@ -9,3 +9,5 @@ uploads/
 backups/
 .vapid.json
 .push.json
+local
+local/

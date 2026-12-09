@@ -82,7 +82,7 @@ export class Chat {
   constructor({ onSent }) {
     this.onSent = onSent;
     this.sessions = [];
-    this.project = 'control-agent';
+    this.project = GROUPS.hq.bots[0];
     this.pending = [];
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
@@ -152,7 +152,7 @@ export class Chat {
     // kdong: 봇 재시작(설정 바꾼 뒤 적용할 때). 하던 일이 끊기니 꼭 묻는다
     el.querySelector('[data-restart]').onclick = async () => {
       const p = this.project, name = BOT_NAME[p], busy = this.statusOf(p) === 'working';
-      if (!confirm(`${name} 봇을 재시작할까요?${busy ? '\n지금 일하는 중이라 하던 일이 끊겨요.' : ''}${p === 'control-agent' ? '\n지휘(원식이)도 잠깐 대화가 끊겨요.' : ''}`)) return;
+      if (!confirm(`${name} 봇을 재시작할까요?${busy ? '\n지금 일하는 중이라 하던 일이 끊겨요.' : ''}${p === GROUPS.hq.bots[0] ? '\n지휘(원식이)도 잠깐 대화가 끊겨요.' : ''}`)) return;
       try { const r = await (await fetch('/api/admin/restart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: p }) })).json(); alert(r.ok ? `${name} 재시작 중이에요. 10초쯤 걸려요.` : `실패: ${r.error}`); } catch (e) { alert(`실패: ${e.message}`); }
     };
     // 햄버거: 봇 목록 열고 닫기(기기에 기억)
@@ -236,7 +236,7 @@ export class Chat {
     // kdong: 사이드바 순서 — 지휘는 맨 위 고정, 나머지는 최근 활동순(세션 목록과 같게)
     const nav = this.el.querySelector('.chat-bots'), last = (p) => Math.max(0, ...this.sessions.filter((x) => x.project === p).map(talkAt));
     const btns = [...nav.querySelectorAll('[data-bot]')];
-    const want = [...btns].sort((x, y) => (y.dataset.bot === 'control-agent') - (x.dataset.bot === 'control-agent') || last(y.dataset.bot) - last(x.dataset.bot));
+    const want = [...btns].sort((x, y) => (y.dataset.bot === GROUPS.hq.bots[0]) - (x.dataset.bot === GROUPS.hq.bots[0]) || last(y.dataset.bot) - last(x.dataset.bot));
     if (want.some((b, i) => b !== btns[i])) for (const b of want) nav.appendChild(b);
     for (const b of this.el.querySelectorAll('[data-bot]')) {
       const st = this.statusOf(b.dataset.bot);

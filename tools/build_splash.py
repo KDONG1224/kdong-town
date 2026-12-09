@@ -1,9 +1,9 @@
 # kdong: 스플래시 로띠 만들기 — 원식이(C3) 그림을 부위(팔·랜턴·반짝이)로 오려 따로 움직이게 한다.
-# 오려 낸 자리는 주변 색을 퍼뜨려(확산) 메운다. 실행: python3 tools/build_splash.py
-import json, numpy as np
+# 오려 낸 자리는 주변 색을 퍼뜨려(확산) 메운다. 실행: python3 tools/build_splash.py <원본 그림.png>
+import json, os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-SRC = '/home/ubuntu/vault/agents/video/files/2026-12-03_town-chief-c3-wave.png'
-OUT = '/home/ubuntu/projects/town/public/splash/'
+SRC = sys.argv[1]
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'splash') + '/'
 N = 512
 base = Image.open(SRC).convert('RGB').resize((N, N), Image.LANCZOS)
 

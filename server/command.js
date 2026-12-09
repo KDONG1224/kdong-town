@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { BOT_NAME } from './groups.js';
 
 const run = promisify(execFile);
-const OWNER = process.env.TOWN_OWNER || 'gkfl8807@gmail.com';
+const OWNER = process.env.TOWN_OWNER || '';
 const MAX = 2000;
 
 const queue = new Map(); // 봇(tmux) → 아직 못 넣은 지시들
@@ -62,7 +62,7 @@ async function flush(isBusy) {
 
 export async function sendCommand(req, body, isBusy = () => false) {
   const who = req.headers['tailscale-user-login'];
-  if (who !== OWNER) return { status: 403, error: '지휘는 KDONG 계정의 Tailscale 접속에서만 됩니다' };
+  if (!OWNER || who !== OWNER) return { status: 403, error: '지휘는 KDONG 계정의 Tailscale 접속에서만 됩니다' };
   const project = String(body.project || '');
   if (!BOT_NAME[project]) return { status: 400, error: '모르는 봇' };
   const text = String(body.text || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '').trim();

@@ -9,13 +9,14 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY public ./public
 # 데모 서버가 실제로 쓰는 서버 파일만(명령·푸시·사용량·관리 모듈은 안 넣는다)
 COPY server/demo-only.js server/demo.js server/store.js server/util.js server/turn.js server/conversation.js server/tail.js server/groups.js ./server/
-COPY demo/groups.js ./public/js/groups.js
+# 봇 표는 저장소의 예시 표(가짜 봇)를 그대로 쓰고 데모 전용으로만 켠다. local/(내 봇 표)는 안 넣는다
+RUN sed -i 's/DEMO_ONLY = false/DEMO_ONLY = true/' public/js/groups.js && grep -q 'DEMO_ONLY = true' public/js/groups.js
 # 라이선스 고지(MIT) — /LICENSE.txt 로 보인다
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 RUN { echo 'This demo is a modified fork of agent-town (https://github.com/3679qwerr/agent-town).'; echo; cat LICENSE; echo; echo '----'; echo; cat THIRD_PARTY_NOTICES.md; } > public/LICENSE.txt && rm LICENSE THIRD_PARTY_NOTICES.md
 # 내려보내는 파일에서 실제 봇 id·이름을 지우고, 남았으면 빌드 실패
 RUN find public server -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.webmanifest' \) -exec sed -i -e 's/control-agent/chief-bot/g' -e 's/원식이/촌장/g' -e 's/원식/촌장/g' -e 's/kdong/town/g' {} + \
-  && ! find public server -type f -exec cat {} + | sed 's/KDONG Town//g' | grep -aiE 'control-agent|원식|wedding|housing|recruit|결혼|행복주택|채용|kdong|gkfl8807|oracle-wonsik|taild3d17a|dj_kang|dongniank|tailscale|\.claude|vault'
+  && ! find public server -type f -exec cat {} + | sed 's/KDONG Town//g' | grep -aiE 'tailscale-user|\.ts\.net|@gmail|@naver|/home/|\.claude/|vault/'
 USER node
 EXPOSE 4318
 CMD ["node", "server/demo-only.js"]

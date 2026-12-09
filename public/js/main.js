@@ -127,7 +127,7 @@ function ensureAgent(id) {
     const hq = world.addHQ(AGENT.hq, T.town ? T.town.hqR : HQ_R, T.town ? [] : spokes, T.town ? [] : PONDS, !!T.town);
     actors.hq = new AgentActor(world, 'hq', hq);
     actors.hq.root.scale.setScalar(2);
-    actors.hq.onClick = () => openBot('control-agent');
+    actors.hq.onClick = () => openBot(GROUPS.hq.bots[0]);
     return;
   }
   const D = world.addDistrict(id, AGENT[id], placeDistrict(id), GROUPS[id]?.dir ? DIRS[GROUPS[id].dir][1] : 0);
@@ -823,7 +823,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!p) return;
   const name = p.kind === 'factory' && world.districts[p.agent].slots[p.slot];
   if (p.kind === 'factory') openBot(name);
-  else if (p.kind === 'agent') openBot(p.agent === 'hq' ? 'control-agent' : GROUPS[p.agent]?.bots?.[0]);
+  else if (p.kind === 'agent') openBot(p.agent === 'hq' ? GROUPS.hq.bots[0] : GROUPS[p.agent]?.bots?.[0]);
   else if (p.kind === 'parcel') hud.openDetail(p.sid);
   else if (p.kind === 'hub') hud.openTab('events');
   else if (p.kind === 'district' && world.districts[p.agent].lod.visible) flyTo(world.districts[p.agent].group.position, 75);

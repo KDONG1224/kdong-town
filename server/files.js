@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const OWNER = process.env.TOWN_OWNER || 'gkfl8807@gmail.com';
+const OWNER = process.env.TOWN_OWNER || '';
 const HOME = os.homedir();
 export const UPLOADS = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'uploads');
 const ROOTS = [UPLOADS, path.join(HOME, '.claude/channels/discord/inbox'), path.join(HOME, 'vault'), '/tmp/claude-1001'];
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.html': 'text/plain; charset=utf-8', '.xlsx': 'application/octet-stream', '.zip': 'application/octet-stream' };
 const MAX = 25 << 20;
 
-export const isOwner = (req) => req.headers['tailscale-user-login'] === OWNER;
+export const isOwner = (req) => !!OWNER && req.headers['tailscale-user-login'] === OWNER;
 
 export function upload(req) {
   return new Promise((resolve) => {
