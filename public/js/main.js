@@ -230,7 +230,7 @@ async function notifyCompletion(session, at, reason) {
   const who = BOT_NAME[session.project] || AGENT[session.agent]?.name || session.agent;
   const ask = String(session.lastPrompt || '').replace(/^\[KDONG Town 지시\]\s*/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   let reply = '';
-  if (!abnormal) try { const r = await (await fetch(`/api/session/${encodeURIComponent(session.id)}/messages?limit=4`)).json(); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant' && (m.text || '').trim())?.text || ''; } catch {}
+  if (!abnormal && !DEMO_ONLY) try { const r = await (await fetch(`/api/session/${encodeURIComponent(session.id)}/messages?limit=4`)).json(); reply = [...(r.messages || [])].reverse().find((m) => m.role === 'assistant' && (m.text || '').trim())?.text || ''; } catch {}
   const body = abnormal ? (ask ? `시킨 일: ${ask}` : '확인이 필요해요') : plainText(reply) || (ask ? `시킨 일: ${ask}` : '답이 왔어요');
   const sent = notifySession({ kind: abnormal ? 'error' : 'done', title: `${who}${reason === 'interrupted' ? ' · 중단됨' : abnormal ? ' · 비정상 종료' : ''}`,
     body: body.length > 140 ? `${body.slice(0, 139)}…` : body, sid: session.id, at, dedupeKey: `turnEnd:${at}` });
