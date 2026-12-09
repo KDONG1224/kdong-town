@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>KDONG Town</title>
+  <!-- kdong: 파비콘 — 촌장 원식이(힉스필드 C2) -->
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#013a21">
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <!-- kdong: 첫 화면 — 마을과 봇 상태가 다 그려질 때까지 가림막 -->
+  <div id="splash" aria-live="polite" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#013a21;color:#f3ecd9;transition:opacity .45s ease">
+    <div style="display:grid;justify-items:center;gap:6px"><div id="splash-anim" style="width:220px;height:220px"><img src="/splash/chief-wave.webp" alt="" width="220" height="220" style="display:block"></div><b style="font-size:18px;letter-spacing:.02em">KDONG Town</b><span class="splash-dots" style="font-size:12px;opacity:.7">마을 불러오는 중</span></div>
+  </div>
+  <!-- kdong: 스플래시 로띠 — 촌장 원식이가 랜턴 들고 인사(실패하면 위 정지 그림 그대로) -->
+  <script src="/vendor/lottie/lottie_light.min.js"></script>
+  <script>
+    try {
+      const box = document.getElementById('splash-anim');
+      const a = lottie.loadAnimation({ container: box, renderer: 'svg', loop: false, autoplay: true, path: '/splash/splash.json' });
+      a.addEventListener('DOMLoaded', () => { const i = box.querySelector('img'); if (i) i.remove(); });
+      a.addEventListener('complete', () => { a.loop = true; a.playSegments([30, 120], true); });
+    } catch (e) {}
+  </script>
+  <div id="push-ask" class="push-ask" hidden><span>폰으로 알림 받기</span><button type="button" class="btn primary" id="push-on">켜기</button><button type="button" class="btn" id="push-later" aria-label="나중에">나중에</button></div>
+  <div id="usage" class="usage" hidden></div>
+  <div id="scene"></div>
+
+  <div id="hud">
+    <header class="brand card" id="brand-panel" data-panel="브랜드 상태 바">
+      <div class="brand-content panel-content" id="brand-content">
+      <div class="logo"><span></span><span></span></div>
+      <div>
+        <b>KDONG Town</b>
+        <small>agent마다 구역 하나씩, 실시간 파이프라인</small>
+      </div>
+      <span class="live" id="live"><i></i><em>실시간</em></span>
+      </div>
+    </header>
+
+    <section class="stats card" id="stats-panel" data-panel="통계 바"><div class="stats-content panel-content" id="stats"></div></section>
+
+    <div class="clock card" id="clock" data-panel="시간·날씨 바">
+      <div class="panel-content" id="clock-content">
+      <b id="clock-time">--:--</b>
+      <span id="clock-date"></span>
+      <span id="clock-weather"></span>
+      </div>
+    </div>
+
+    <aside class="left card" id="left" data-panel="세션 바">
+      <div class="left-content panel-content" id="left-content">
+      <div class="left-head">
+        <b>세션</b>
+        <!-- kdong: 데모 체험 버튼 뺌(가짜 데이터 시연이라 필요 없음) -->
+        <span class="filter" id="filter" hidden></span>
+        <input type="checkbox" id="show-sleep" checked hidden><!-- kdong: 잠듦 표시 늘 켬, 스위치 숨김 -->
+      </div>
+      <section class="demo-banner" id="demo-banner" hidden aria-label="데모 모드">
+        <div class="row"><b>데모 모드 · 모의 데이터만</b><button class="btn" data-demo-action="restart">데모 다시 시작</button><button class="btn" data-demo-action="exit">나가기</button></div>
+        <p id="demo-stage" aria-live="polite"></p><small>약 24초 자동 데모, 실제 명령은 실행하지 않음.</small>
+      </section>
+      <div class="sessions" id="sessions"></div>
+      <details class="fold" id="fold-sched" open><summary><span>예약 작업</span><a href="#" class="fold-all" data-tab="schedule">전체</a></summary><div class="sched-mini" id="sched-mini"></div></details>
+      <details class="fold zone-stats" id="fold-zone"><summary><span>구역 통계</span></summary><div class="agent-cards" id="agent-cards"></div></details>
+      </div>
+    </aside>
+
+    <aside class="drawer card" id="drawer" data-panel="상세 바" hidden>
+      <div class="drawer-content panel-content" id="drawer-content">
+      <nav class="tabs" id="tabs">
+        <button data-tab="detail">상세</button>
+        <button data-tab="report">통계</button>
+        <button data-tab="schedule">예약</button>
+        <button data-tab="config">설정</button>
+        <button data-tab="mcp">연결</button>
+        <button data-tab="events">이벤트</button>
+        <button class="close" id="drawer-close" title="닫기" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </nav>
+      <div class="drawer-body" id="drawer-body"></div>
+      </div>
+    </aside>
+
+    <div class="toolbar card" id="toolbar-panel" data-panel="도구 바"><nav class="toolbar-items panel-content" id="toolbar"></nav></div>
+
+    <div class="minimap card" id="minimap-panel" data-panel="미니맵"><canvas class="panel-content" id="minimap" title="미니맵: 클릭해 이동 · Shift+구역 드래그로 위치 이동"></canvas></div>
+
+    <div class="replay card" id="replay" data-panel="다시 보기 바" hidden>
+      <div class="replay-content panel-content" id="replay-content">
+      <b>최근 1시간 다시 보기</b>
+      <span id="replay-clock"></span>
+      <div class="bar"><i id="replay-progress"></i></div>
+      <button data-speed="10">10×</button>
+      <button data-speed="30">30×</button>
+      <button data-speed="60">60×</button>
+      <button id="replay-stop">나가기</button>
+      </div>
+    </div>
+
+    <section class="audio-panel card" id="audio-panel" data-panel="사운드 설정" aria-label="사운드 설정" hidden>
+      <div class="panel-content" id="audio-content">
+        <header><b>사운드 설정</b><button class="btn" id="audio-close" aria-label="사운드 설정 닫기">×</button></header>
+        <label class="audio-switch"><span>배경음악</span><input type="checkbox" id="music-enabled"></label>
+        <label class="audio-volume" for="music-volume">음악 음량 <output id="music-volume-value">18%</output><input type="range" id="music-volume" min="0" max="100" step="1" value="18"></label>
+        <label class="audio-switch"><span>작업·알림 효과음</span><input type="checkbox" id="sound-enabled"></label>
+        <label class="audio-volume" for="sound-volume">알림음 음량 <output id="sound-volume-value">50%</output><input type="range" id="sound-volume" min="0" max="100" step="1" value="50"></label>
+        <button class="btn" id="sound-preview">완료 알림음 미리듣기</button>
+        <p class="hint" id="audio-status" aria-live="polite"></p>
+        <small>음악은 로컬 합성 경음악이며 백그라운드로 가면 자동 일시정지; 완료 알림음은 별개로 동작.</small>
+      </div>
+    </section>
+
+    <div class="toasts" id="toasts"></div>
+  </div>
+
+  <div class="tank-hint" id="tank-hint">어항 모드 · Esc 또는 더블클릭으로 종료</div>
+  <section class="center-inspector card" id="inspector" data-panel="중앙 패널" role="dialog" aria-modal="false" aria-labelledby="inspector-title" hidden>
+    <div class="inspector-content panel-content" id="inspector-content">
+    <header class="inspector-header"><h2 id="inspector-title" tabindex="-1"></h2><button class="btn" id="inspector-close" aria-label="중앙 패널 닫기">×</button></header>
+    <p class="inspector-description" id="inspector-description"></p>
+    <div class="inspector-picker"><label for="inspector-session">세션</label><select id="inspector-session"></select><button class="btn" id="inspector-collaborate" disabled>협업 시작</button><span id="inspector-count"></span></div>
+    <div class="inspector-body" id="inspector-body"></div>
+    </div>
+  </section>
+  <section class="center-inspector collaboration card" id="collaboration" data-panel="협업실" role="dialog" aria-modal="false" aria-labelledby="collab-title" hidden>
+    <div class="inspector-content panel-content" id="collab-content">
+      <header class="inspector-header"><h2 id="collab-title" tabindex="-1">협업실</h2><button class="btn" id="collab-close" aria-label="협업실 닫기">×</button></header>
+      <div class="inspector-picker"><label for="collab-source">출처 세션</label><select id="collab-source"></select></div>
+      <div class="inspector-body">
+        <div id="collab-status" class="collab-status" role="status"></div>
+        <div id="collab-workspace" hidden>
+          <p class="collab-scope" id="collab-scope"></p>
+          <details class="collab-block" id="collab-memory-block">
+            <summary>공유 메모리 <span id="collab-revision"></span></summary>
+            <label class="collab-field" for="collab-memory">프로젝트 규칙, 확정된 결론, 다음 단계</label>
+            <textarea id="collab-memory" rows="4" maxlength="8000" placeholder="예: 로그인 API는 호환 유지, 빈 비밀번호는 프런트엔드에서 차단."></textarea>
+            <div class="collab-actions"><button class="btn" id="collab-save">메모리 저장</button><button class="btn" id="collab-reload" hidden>저장된 버전 불러오기</button></div>
+          </details>
+          <form class="collab-block" id="collab-form">
+            <div class="collab-actions"><label for="collab-target">넘기기</label><select id="collab-target"><option value="codex">Codex</option><option value="claude">Claude Code</option></select><small id="collab-capability"></small></div>
+            <label class="collab-field" for="collab-instruction">이번 작업</label>
+            <textarea id="collab-instruction" rows="2" maxlength="4000" required placeholder="예: 이 방안에서 빠진 경계 사례 점검."></textarea>
+            <label class="collab-field collab-check"><input type="checkbox" id="collab-recent"> 출처 세션의 최근 공개 메시지 6개 첨부</label>
+            <div class="collab-actions" id="collab-parent" hidden><span id="collab-parent-text"></span><button class="btn" type="button" id="collab-unlink">제거</button></div>
+            <button class="btn collab-primary" id="collab-prepare" type="submit">인수인계 미리보기</button>
+          </form>
+          <section class="collab-block" id="collab-preview" aria-label="전송 전 미리보기" hidden>
+            <b id="collab-preview-title" tabindex="-1"></b>
+            <pre class="collab-text" id="collab-prompt"></pre>
+            <button class="btn collab-primary" id="collab-send">전송 확인</button>
+          </section>
+          <h3 class="collab-history-title">인수인계 기록</h3>
+          <div id="collab-history"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="tooltip" id="tooltip" hidden></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
