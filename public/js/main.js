@@ -416,7 +416,7 @@ async function switchMode(toDemo, action = 'start') {
     hud.resetView();
     alerts.cooldown = new AlertCooldown();
     const url = new URL(location.href);
-    if (toDemo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
+    if (toDemo && !DEMO_ONLY) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo'); // kdong: 공개 데모는 주소를 안 바꾼다(분석에 페이지뷰가 두 번 찍힘)
     history.replaceState(null, '', url);
     onState(initial);
     if (!toDemo) home();
@@ -473,7 +473,9 @@ setInterval(loadSchedule, 60e3);
 
 // ---------- 相机动作 ----------
 // kdong: 3D 에서 건물·본부를 누르면 옛 중앙 패널 대신 그 봇 지휘 창(채팅)을 연다 — 디자인 하나로
-function openBot(project) { if (project) { inspector.close(); chat.open(project); } }
+// kdong: 공개 데모에만 분석 태그가 붙는다(Dockerfile.demo GTM_ID). 없으면 아무 일 안 함
+const track = (name, params) => { try { window.gtag?.('event', name, params); } catch {} };
+function openBot(project) { if (project) { inspector.close(); chat.open(project); track('open_bot', { bot: project }); } }
 function flyTo(pos, dist, dur = 1.1) {
   const off = camera.position.clone().sub(controls.target).setLength(dist ?? camera.position.distanceTo(controls.target));
   const to = new THREE.Vector3(pos.x, 0, pos.z);

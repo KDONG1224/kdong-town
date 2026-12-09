@@ -1,5 +1,5 @@
 # kdong: 공개 데모 이미지 — 가짜 봇 시뮬레이션만. 실제 로그·업로드·푸시 키·문서는 안 넣는다
-# 빌드: docker build -f Dockerfile.demo -t town-demo .
+# 빌드: docker build -f Dockerfile.demo --build-arg GTM_ID=GTM-W2PSZR45 -t town-demo .
 # 실행: docker run -d --name town-demo --restart unless-stopped -p 127.0.0.1:4318:4318 town-demo
 FROM node:24-alpine
 WORKDIR /app
@@ -7,6 +7,9 @@ ENV NODE_ENV=production TOWN_DEMO_ONLY=1 HOST=0.0.0.0 PORT=4318
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY public ./public
+# 분석(구글 태그) — 빌드 때 --build-arg GTM_ID=GTM-XXXX 를 줄 때만 넣는다
+ARG GTM_ID=""
+RUN if [ -n "$GTM_ID" ]; then sed -i "s#</head>#<script async src=\"https://www.googletagmanager.com/gtm.js?id=$GTM_ID\"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>\n</head>#" public/index.html && grep -q "$GTM_ID" public/index.html; fi
 # 데모 서버가 실제로 쓰는 서버 파일만(명령·푸시·사용량·관리 모듈은 안 넣는다)
 COPY server/demo-only.js server/demo.js server/store.js server/util.js server/turn.js server/conversation.js server/tail.js server/groups.js ./server/
 # 봇 표는 저장소의 예시 표(가짜 봇)를 그대로 쓰고 데모 전용으로만 켠다. local/(내 봇 표)는 안 넣는다
