@@ -758,3 +758,8 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 .msg.bot .md table { border-collapse: collapse; font-size: 13px; }
 .msg.bot .md th, .msg.bot .md td { border: 1px solid #e2e5e9; padding: 4px 8px; text-align: left; vertical-align: top; }
 .msg.bot .md th { background: #f4f6f8; white-space: nowrap; }
+/* kdong: 켜짐·꺼짐 점(디스코드처럼) */
+.chat-bots button i.up, .chat-bots button i.down { display: block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.chat-bots button i.up { background: #23a55a; }
+.chat-bots button i.down { background: #80848e; }
+.chat-panel .chat-bots button { gap: 5px; }

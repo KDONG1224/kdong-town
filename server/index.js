@@ -225,6 +225,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/report') return json(res, activeStore.report(Math.min(31, +url.searchParams.get('days') || 7)));
     if (p === '/api/schedule') return json(res, isDemo ? [] : await listSchedules());
     if (p === '/api/usage') return isOwner(req) ? json(res, await usage()) : json(res, { error: 'forbidden' }, 403); // kdong: 사용 한도
+    if (p === '/api/online') return isOwner(req) ? json(res, Object.fromEntries((await mcpStatus()).map((b) => [b.project, b.alive && b.plugins.some((x) => x.name === 'discord' && x.running)]))) : json(res, {}, 403); // kdong: 봇 켜짐 = tmux 세션 + 디스코드 연결 살아 있음
     if (p === '/api/mcp') return isOwner(req) ? json(res, await mcpStatus()) : json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403); // kdong: 봇별 연결
     if (p === '/api/push/click') { console.log('[push click]', new Date().toISOString(), url.searchParams.get('n'), url.searchParams.get('u')); return json(res, { ok: true }); } // kdong: 알림 누름 진단
     if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);

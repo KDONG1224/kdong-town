@@ -145,6 +145,12 @@ export class Chat {
     try { const v = localStorage.getItem('kdong:chatNav'); if (v === '0' || (v === null && matchMedia('(max-width: 700px)').matches)) el.classList.add('nav-closed'); } catch {} // kdong: 폰에선 봇 목록 접힌 채 시작
     el.querySelector('[data-nav]').onclick = () => { el.classList.toggle('nav-closed'); try { localStorage.setItem('kdong:chatNav', el.classList.contains('nav-closed') ? '0' : '1'); } catch {} };
     el.querySelector('.chat-bots').innerHTML = Object.values(GROUPS).map((G) => `<div class="grp">${esc(G.name)}</div>` + G.bots.map((b) => `<button type="button" data-bot="${b}"><i></i><span>${esc(BOT_NAME[b] || b)}</span></button>`).join('')).join('');
+    // kdong: 디스코드처럼 켜짐(초록)·꺼짐(회색) 점. 30초마다
+    const online = async () => {
+      try { this.online = await (await fetch('/api/online')).json(); } catch { return; }
+      for (const b of el.querySelectorAll('.chat-bots [data-bot]')) { const v = this.online[b.dataset.bot]; b.querySelector('i').className = v ? 'up' : v === false ? 'down' : ''; }
+    };
+    online(); setInterval(online, 30e3);
     el.querySelector('.chat-bots').addEventListener('click', (e) => { const b = e.target.closest('[data-bot]'); if (b) this.select(b.dataset.bot); });
     // 첨부: + 버튼, 붙여넣기, 끌어놓기
     this.files = [];
@@ -221,8 +227,7 @@ export class Chat {
     for (const b of this.el.querySelectorAll('[data-bot]')) {
       const st = this.statusOf(b.dataset.bot);
       b.classList.toggle('new', unread(b.dataset.bot, this.sessions));
-      b.querySelector('i').style.background = STATUS[st]?.color || '#c2c6cc';
-      b.title = STATUS[st]?.text || '';
+      b.title = `${this.online?.[b.dataset.bot] === false ? '꺼짐' : '켜짐'} · ${STATUS[st]?.text || ''}`;
     }
     if (this.open_) this.title();
   }
