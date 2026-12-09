@@ -1,0 +1,18 @@
+# kdong: 공개 데모 이미지 — 가짜 봇 시뮬레이션만. 실제 로그·업로드·푸시 키·문서는 안 넣는다
+# 빌드: docker build -f Dockerfile.demo -t town-demo .
+# 실행: docker run -d --name town-demo --restart unless-stopped -p 127.0.0.1:4318:4318 town-demo
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production TOWN_DEMO_ONLY=1 HOST=0.0.0.0 PORT=4318
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY public ./public
+# 데모 서버가 실제로 쓰는 서버 파일만(명령·푸시·사용량·관리 모듈은 안 넣는다)
+COPY server/demo-only.js server/demo.js server/store.js server/util.js server/turn.js server/conversation.js server/tail.js server/groups.js ./server/
+COPY demo/groups.js ./public/js/groups.js
+# 내려보내는 파일에서 실제 봇 id·이름을 지우고, 남았으면 빌드 실패
+RUN find public server -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.webmanifest' \) -exec sed -i -e 's/control-agent/chief-bot/g' -e 's/원식이/촌장/g' -e 's/원식/촌장/g' -e 's/kdong/town/g' {} + \
+  && ! find public server -type f -exec cat {} + | sed 's/KDONG Town//g' | grep -aiE 'control-agent|원식|wedding|housing|recruit|결혼|행복주택|채용|kdong|gkfl8807|oracle-wonsik|taild3d17a|dj_kang|dongniank|tailscale|\.claude|vault'
+USER node
+EXPOSE 4318
+CMD ["node", "server/demo-only.js"]

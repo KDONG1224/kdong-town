@@ -17,7 +17,7 @@ import { alerts, AlertCooldown, completedTurn } from './alerts.js';
 import { stateInfo } from './task.js';
 import { connect, getJSON, postJSON, setApiMode } from './api.js';
 import { CAMERA_HOME, DISTRICT, SLOT_Z } from './layout.js';
-import { GROUPS, BOT_NAME } from './groups.js';
+import { GROUPS, BOT_NAME, DEMO_ONLY } from './groups.js';
 import { NpcSystem } from './npcs.js';
 import { Chat } from './chat.js';
 import './tooltip.js'; // kdong: shadcn 모양 공통 툴팁
@@ -399,10 +399,11 @@ function onEvent(ev) {
 
 async function switchMode(toDemo, action = 'start') {
   if (modeBusy) return;
+  toDemo ||= DEMO_ONLY; // kdong: 공개 데모는 데모에서 못 나간다
   modeBusy = true;
   hud.setDemo(snap?.demo || null, true);
   try {
-    const initial = toDemo ? await postJSON('/api/demo', { action }) : await getJSON('/api/state', { demo: false });
+    const initial = toDemo && !DEMO_ONLY ? await postJSON('/api/demo', { action }) : await getJSON('/api/state', { demo: toDemo });
     stream?.close();
     inspector.close();
     collaboration.close();
@@ -703,11 +704,11 @@ syncPrefs();
 const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
 addEventListener('pointerdown', unlockAudio, { passive: true });
 // kdong: 알림 허용을 아직 안 물었으면 첫 클릭 때 묻는다(브라우저가 클릭 없이 묻는 걸 막음)
-addEventListener('click', () => { if ('Notification' in window && Notification.permission === 'default' && !('PushManager' in window && /iPhone|iPad/.test(navigator.userAgent))) alerts.requestNotify().then(setupPush); }, { once: true });
+addEventListener('click', () => { if (!DEMO_ONLY && 'Notification' in window && Notification.permission === 'default' && !('PushManager' in window && /iPhone|iPad/.test(navigator.userAgent))) alerts.requestNotify().then(setupPush); }, { once: true });
 // kdong: 아이폰은 '버튼을 눌러서' 물어야만 허용 창이 뜬다 → 아직 안 물었으면 위에 '켜기' 버튼을 띄운다
 {
   const ask = document.getElementById('push-ask');
-  if ('Notification' in window && 'PushManager' in window && Notification.permission === 'default' && sessionStorage.getItem('kdong:pushLater') !== '1') ask.hidden = false;
+  if (!DEMO_ONLY && 'Notification' in window && 'PushManager' in window && Notification.permission === 'default' && sessionStorage.getItem('kdong:pushLater') !== '1') ask.hidden = false;
   document.getElementById('push-on').onclick = async () => { ask.hidden = true; const ok = await alerts.requestNotify(); if (ok) setupPush(); else hud.toast({ kind: 'info', title: '알림이 허용되지 않았어요', body: '설정 → 알림 → Town 에서 켤 수 있어요' }); };
   document.getElementById('push-later').onclick = () => { ask.hidden = true; try { sessionStorage.setItem('kdong:pushLater', '1'); } catch {} };
 }
@@ -731,8 +732,8 @@ async function setupPush() {
     await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sub.toJSON(), device: deviceId() }) });
   } catch (e) { console.warn('push', e); }
 }
-setupPush();
-startUsage(); // kdong: Claude 사용 한도
+if (DEMO_ONLY) document.body.classList.add('demo-only'); // kdong: 공개 데모 — 푸시·사용 한도 없음, 관리 버튼 숨김
+else { setupPush(); startUsage(); } // kdong: Claude 사용 한도
 // 알림을 눌러 이미 열린 창으로 돌아오면 그 봇 채팅을 연다
 // addEventListener 만으로는 메시지 수신이 시작되지 않아서(startMessages 필요) onmessage 로 받는다
 const openFromPush = (d) => { const b = d?.kind === 'open' && new URL(d.url, location.href).searchParams.get('bot'); if (b) chat.open(b); };

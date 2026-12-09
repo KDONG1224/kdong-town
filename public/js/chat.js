@@ -1,6 +1,6 @@
 // kdong: 지휘 채팅 — 오른쪽 패널, 카톡처럼 내 말은 오른쪽 노란 말풍선, 봇 답은 왼쪽 흰 말풍선.
 // 봇의 가장 최근 세션 대화(로컬 로그)를 읽어 보여 주고, 보내면 /api/command 로 그 봇 tmux 에 넣는다.
-import { GROUPS, BOT_NAME } from './groups.js';
+import { GROUPS, BOT_NAME, DEMO_ONLY } from './groups.js';
 import { STATUS, esc, markSeen, unread, talkAt } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
@@ -47,6 +47,19 @@ function body(text, isBot) {
     return /\.(png|jpe?g|gif|webp)$/i.test(f) ? `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${name}" loading="lazy"></a>` : `<a class="file" href="${url}" target="_blank" rel="noopener">📄 ${name}</a>`;
   }).join('');
   return (text ? (isBot ? md(text) : `<p>${esc(text)}</p>`) : '') + (att ? `<div class="att">${att}</div>` : '');
+}
+
+/** kdong: 공개 데모 채팅 — 글자 없이 회색 막대 말풍선만(봇마다 같은 모양, 서버에 묻지 않음) */
+function skeleton(p) {
+  let h = [...p].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const r = () => (h = (Math.imul(h, 1103515245) + 12345) >>> 0) / 2 ** 32;
+  const bars = (n) => Array.from({ length: n }, (_, i) => `<i style="width:${Math.round(i === n - 1 && n > 1 ? 35 + r() * 40 : 75 + r() * 25)}%"></i>`).join('');
+  const out = [];
+  for (let k = 0; k < 7; k++) {
+    if (k % 2 === 0) out.push(`<div class="msg me"><div class="bub skel" style="width:${90 + Math.round(r() * 130)}px">${bars(1 + (r() < 0.3))}</div></div>`);
+    else out.push(`<div class="msg bot"><div class="line"><div class="md skel" style="width:${200 + Math.round(r() * 120)}px">${bars(1 + Math.floor(r() * 4))}${k === 3 ? `<div class="skel-tbl">${bars(12)}</div>` : ''}</div></div></div>`);
+  }
+  return `<div class="rows">${out.join('')}</div>`;
 }
 
 const took = (ms) => !ms ? '' : ms < 1000 ? `${(ms / 1000).toFixed(1)}s` : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
@@ -114,6 +127,7 @@ export class Chat {
     });
     this.log = el.querySelector('.chat-log');
     this.input = el.querySelector('textarea');
+    if (DEMO_ONLY) { this.input.disabled = el.querySelector('.send').disabled = el.querySelector('.plus input').disabled = true; this.input.placeholder = '데모에서는 보낼 수 없어요'; } // kdong: 공개 데모는 보기만
     el.querySelector('[data-x]').onclick = () => this.close();
     // kdong: 무한 스크롤 — 맨 위 가까이 오면 이전 대화를 더 불러오고, 보던 자리는 그대로
     // 손으로 굴렸을 때만 더 불러온다(내용이 바뀌며 생기는 스크롤에 끌려 올라가던 버그)
@@ -270,6 +284,7 @@ export class Chat {
   }
 
   async load(scroll) {
+    if (DEMO_ONLY) { if (scroll) this.log.innerHTML = skeleton(this.project); return; }
     const s = this.latest(this.project), p = this.project;
     if (!s) { if (this.sessions.length) this.log.innerHTML = '<div class="chat-empty">최근 대화가 없어요. 지시를 보내면 여기서 이어져요.</div>'; return; } // kdong: 상태를 아직 못 받았으면 '불러오는 중' 유지
     let r, ev = [];
@@ -351,6 +366,7 @@ export class Chat {
   }
 
   addFiles(list) {
+    if (DEMO_ONLY) return;
     for (const f of list) if (f.size <= 25 << 20) this.files.push(f);
     this.drawFiles();
   }
@@ -360,6 +376,7 @@ export class Chat {
   }
 
   async send() {
+    if (DEMO_ONLY) return;
     let text = this.input.value.trim();
     const files = this.files.splice(0);
     if (!text && !files.length) return;

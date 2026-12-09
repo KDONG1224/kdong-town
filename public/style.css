@@ -763,3 +763,10 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 .chat-bots button i.up { background: #23a55a; }
 .chat-bots button i.down { background: #80848e; }
 .chat-panel .chat-bots button { gap: 5px; }
+/* kdong: 공개 데모(body.demo-only) — 채팅은 글자 없는 회색 막대, 관리·알림 버튼 숨김 */
+.skel i { display: block; height: 9px; margin: 5px 0; border-radius: 5px; background: rgba(120, 124, 132, 0.26); }
+.msg.me .bub.skel i { background: rgba(90, 80, 0, 0.22); }
+.skel-tbl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px 10px; margin-top: 6px; padding: 8px; border: 1px solid #e2e5e9; border-radius: 6px; }
+.skel-tbl i { margin: 0; width: auto !important; }
+.demo-only [data-restart], .demo-only #push-ask, .demo-only #usage, .demo-only [data-tab="config"], .demo-only [data-tab="mcp"], .demo-only [data-tab="schedule"], .demo-only #fold-sched { display: none !important; }
+.demo-only .chat-input textarea:disabled, .demo-only .chat-input .send:disabled, .demo-only .chat-input .plus:has(:disabled) { opacity: 0.55; cursor: not-allowed; }

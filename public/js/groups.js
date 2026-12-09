@@ -1,5 +1,6 @@
 // kdong: KDONG Town 구역 배치. 가운데 원식이 본부(hq), 상하좌우 4구역에 봇 13개
 // dir: 본부 기준 방향(n=화면 위, e=오른쪽, s=아래, w=왼쪽)
+export const DEMO_ONLY = false; // kdong: 공개 데모 이미지는 demo/groups.js(가짜 봇, true)로 바뀐다
 export const GROUPS = {
   hq: { name: '원식이 본부', color: '#e07a5f', dir: null, bots: ['control-agent'] },
   money: { name: '돈', color: '#d9a531', dir: 'n', bots: ['stock-agent', 'trading-agent', 'crypto-agent', 'lotto-agent'] },
