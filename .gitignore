@@ -11,3 +11,4 @@ backups/
 .push.json
 local
 local/
+public/fonts/*.otf

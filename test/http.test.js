@@ -60,8 +60,8 @@ test('独立 HTTP 服务：空数据、ingest、SSE、摘要、报表、回放�
   assert.equal(badHost, 403);
   // kdong: 작업 보내기는 막아 둠, 지휘·업로드는 KDONG Tailscale 로그인 없으면 거절
   assert.equal((await post('/api/dispatch', { agent: 'other', cwd: home, prompt: 'test' })).status, 403);
-  assert.equal((await post('/api/command', { project: 'misc-agent', text: 'test' })).status, 403);
-  assert.equal((await post('/api/command', { project: 'misc-agent', text: 'test' }, { 'Tailscale-User-Login': 'someone@else.com' })).status, 403);
+  assert.equal((await post('/api/command', { project: 'chief-bot', text: 'test' })).status, 403);
+  assert.equal((await post('/api/command', { project: 'chief-bot', text: 'test' }, { 'Tailscale-User-Login': 'someone@else.com' })).status, 403);
 
   // 演示与真实查询、事件流、统计及写入权限分别隔离。
   assert.equal((await post('/api/demo', { action: 'start' }, { Origin: 'https://outside.example' })).status, 403);

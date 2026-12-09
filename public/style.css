@@ -1,5 +1,6 @@
 @font-face { font-family: 'Pretendard'; font-weight: 45 920; font-display: swap; src: url(/fonts/PretendardVariable.woff2) format('woff2-variations'); }
 /* kdong: 영문은 3a175cd2-6748 Wide(kdong-dfy-portfolio), 한글은 Pretendard(가변, OFL). 영문 폰트에 한글 글리프가 없어 한글은 자동으로 Pretendard 로 넘어간다 */
+/* kdong: 영문 폰트(KDTown EN)는 저장소에 없다 — public/fonts/ 에 직접 둔 경우에만 쓰이고, 없으면 Pretendard 로 보인다 */
 @font-face { font-family: 'KDTown EN'; font-weight: 400; font-display: swap; src: url(/fonts/3a175cd2-6748-Wide-Book.otf) format('opentype'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2100-214F; }
 @font-face { font-family: 'KDTown EN'; font-weight: 500; font-display: swap; src: url(/fonts/3a175cd2-6748-Wide-Medium.otf) format('opentype'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2100-214F; }
 @font-face { font-family: 'KDTown EN'; font-weight: 600; font-display: swap; src: url(/fonts/3a175cd2-6748-Wide-Semibold.otf) format('opentype'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2100-214F; }
