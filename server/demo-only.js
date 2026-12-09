@@ -15,7 +15,7 @@ const HOST = process.env.HOST || '127.0.0.1'; // 컨테이너 안에선 0.0.0.0,
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const VENDOR = { '/vendor/three/': path.join(ROOT, 'node_modules', 'three'), '/vendor/lottie/': path.join(ROOT, 'node_modules', 'lottie-web', 'build', 'player') };
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const SQUEEZE = /\.(js|css|json|html|glb|svg|otf|webmanifest)$/;
 const MAX_CLIENTS = 300;
 
