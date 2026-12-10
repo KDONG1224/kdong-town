@@ -13,7 +13,7 @@ function md(src) {
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
     .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   const out = [];
-  let list = null, table = null;
+  let list = null, table = null, code = null;
   const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
   const flush = () => {
     if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
@@ -25,6 +25,10 @@ function md(src) {
     }
   };
   for (const raw of esc(src).split('\n')) {
+    // 코드 블록(```언어 … ```): 들여쓰기 그대로, 언어 이름과 복사 버튼
+    const fence = raw.match(/^\s*```\s*([\w+#-]*)\s*$/);
+    if (code) { if (fence) { out.push(`<div class="codeblk"><div class="codehd"><span>${code.lang}</span><button type="button" data-copy>복사</button></div><pre><code>${code.lines.join('\n')}</code></pre></div>`); code = null; } else code.lines.push(raw); continue; }
+    if (fence) { flush(); code = { lang: fence[1] || 'code', lines: [] }; continue; }
     if (/^\s*\|.*\|\s*$/.test(raw)) { if (list) flush(); (table ||= []).push(raw); continue; }
     const li = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
     if (li) { if (table) flush(); (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
@@ -34,6 +38,7 @@ function md(src) {
     else out.push(raw.trim() ? `<div>${inline(raw)}</div>` : '<div class="gap"></div>');
   }
   flush();
+  if (code) out.push(`<div class="codeblk"><pre><code>${code.lines.join('\n')}</code></pre></div>`); // 닫는 ``` 없이 끝난 경우
   return out.join('');
 }
 
@@ -208,6 +213,10 @@ export class Chat {
     });
     addEventListener('keydown', (e) => { if (this.viewer.hidden) return; if (e.key === 'Escape') closeV(); else if (e.key === 'ArrowLeft') showAt(this.vi - 1); else if (e.key === 'ArrowRight') showAt(this.vi + 1); });
     this.openActs = new Set();
+    this.log.addEventListener('click', (e) => { // 코드 블록 복사
+      const b = e.target.closest('[data-copy]'); if (!b) return;
+      navigator.clipboard?.writeText(b.closest('.codeblk').querySelector('pre').textContent).then(() => { b.textContent = '복사됨'; setTimeout(() => (b.textContent = '복사'), 1500); }, () => {});
+    });
     this.log.addEventListener('click', (e) => { const a = e.target.closest('[data-acts] > button'); if (!a) return; const k = a.parentElement.dataset.acts; this.openActs.has(k) ? this.openActs.delete(k) : this.openActs.add(k); this.load(false); });
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); this.send(); } });
