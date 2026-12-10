@@ -475,6 +475,8 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.bot .md .codehd button { border: 0; background: transparent; color: #c9d1d9; font: inherit; cursor: pointer; padding: 2px 4px; }
 .msg.bot .md .codeblk pre { margin: 0; padding: 8px 10px; overflow-x: auto; }
 .msg.bot .md .codeblk code { background: none; padding: 0; color: #e6edf3; font-size: 12.5px; line-height: 1.5; white-space: pre; }
+.msg.bot .md .codeblk .kw { color: #ff7b72; } .msg.bot .md .codeblk .st { color: #a5d6ff; } .msg.bot .md .codeblk .nu { color: #79c0ff; }
+.msg.bot .md .codeblk .cm { color: #8b949e; font-style: italic; } .msg.bot .md .codeblk .fn { color: #d2a8ff; }
 .msg.bot .md hr { border: 0; border-top: 1px solid #e2e5e9; margin: 6px 0; width: 100%; }
 .msg.bot .md .h { font-size: 14px; margin-top: 2px; }
 .msg.bot .md a { color: #2563c9; }

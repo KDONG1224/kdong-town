@@ -4,6 +4,25 @@ import { GROUPS, BOT_NAME, DEMO_ONLY } from './groups.js';
 import { STATUS, esc, markSeen, unread, talkAt } from './util.js';
 
 const PREFIX = '[KDONG Town 지시] ';
+// 코드 색칠: 주석·문자열·숫자·키워드·함수 이름만. ponytail: 정규식 한 번 훑기라 문법 오류 코드는 대충 칠해진다 — 정확도가 필요하면 highlight.js
+const W = (x) => new Set(x.split(' '));
+const KW = {
+  c: W('break case catch class const continue default do else export extends false finally for function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield async await boolean byte char double final float int long private protected public short interface implements package throws'),
+  py: W('def elif else except finally for from global if import in is lambda None nonlocal not or and pass raise return True False try while with as yield break continue class del assert async await'),
+  sql: W('select from where group by order having join left right inner outer on as and or not null is in between like limit offset distinct case when then else end union all insert update delete into values set desc asc with over partition'),
+};
+function hl(code, lang) {
+  const hash = /^(py|python|sh|bash)$/i.test(lang), dash = /^(sql|mysql)$/i.test(lang), kw = hash ? KW.py : dash ? KW.sql : KW.c;
+  const re = new RegExp(`(/\\*[\\s\\S]*?\\*/|//.*${hash ? '|#.*' : ''}${dash ? '|--.*' : ''})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d+(?:\\.\\d+)?\\b)|([A-Za-z_$][\\w$]*)`, 'g');
+  let out = '', last = 0;
+  for (const m of code.matchAll(re)) {
+    out += esc(code.slice(last, m.index)); last = m.index + m[0].length;
+    const c = m[1] ? 'cm' : m[2] ? 'st' : m[3] ? 'nu' : kw.has(dash ? m[4].toLowerCase() : m[4]) ? 'kw' : /^\s*\(/.test(code.slice(last)) ? 'fn' : '';
+    out += c ? `<span class="${c}">${esc(m[0])}</span>` : esc(m[0]);
+  }
+  return out + esc(code.slice(last));
+}
+
 /** ponytail: 봇 답에 쓰는 만큼만 마크다운(굵게·기울임·코드·링크·목록·제목·구분선·표). 먼저 이스케이프해서 안전하다
  * 줄은 div 로 — span 이면 복사해 붙일 때 줄바꿈이 사라졌다 */
 function md(src) {
@@ -24,11 +43,12 @@ function md(src) {
       table = null;
     }
   };
-  for (const raw of esc(src).split('\n')) {
+  for (const line of String(src).split('\n')) {
+    const raw = esc(line);
     // 코드 블록(```언어 … ```): 들여쓰기 그대로, 언어 이름과 복사 버튼
     const fence = raw.match(/^\s*```\s*([\w+#-]*)\s*$/);
-    if (code) { if (fence) { out.push(`<div class="codeblk"><div class="codehd"><span>${code.lang}</span><button type="button" data-copy>복사</button></div><pre><code>${code.lines.join('\n')}</code></pre></div>`); code = null; } else code.lines.push(raw); continue; }
-    if (fence) { flush(); code = { lang: fence[1] || 'code', lines: [] }; continue; }
+    if (code) { if (fence) { out.push(`<div class="codeblk"><div class="codehd"><span>${code.lang}</span><button type="button" data-copy>복사</button></div><pre><code>${hl(code.lines.join('\n'), code.lang)}</code></pre></div>`); code = null; } else code.lines.push(line); continue; }
+    if (fence) { flush(); code = { lang: esc(fence[1] || 'code'), lines: [] }; continue; }
     if (/^\s*\|.*\|\s*$/.test(raw)) { if (list) flush(); (table ||= []).push(raw); continue; }
     const li = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
     if (li) { if (table) flush(); (list ||= []).push(`<li>${inline(li[1])}</li>`); continue; }
@@ -38,7 +58,7 @@ function md(src) {
     else out.push(raw.trim() ? `<div>${inline(raw)}</div>` : '<div class="gap"></div>');
   }
   flush();
-  if (code) out.push(`<div class="codeblk"><pre><code>${code.lines.join('\n')}</code></pre></div>`); // 닫는 ``` 없이 끝난 경우
+  if (code) out.push(`<div class="codeblk"><pre><code>${hl(code.lines.join('\n'), code.lang)}</code></pre></div>`); // 닫는 ``` 없이 끝난 경우
   return out.join('');
 }
 
