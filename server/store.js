@@ -231,8 +231,11 @@ export class Store {
   snapshot() {
     const now = Date.now();
     const sessions = [];
+    // kdong: 봇마다 가장 최근 세션은 오래됐어도 남긴다(채팅이 그 대화를 불러와야 해서). 나머지는 7일
+    const newest = new Map();
+    for (const s of this.sessions.values()) { const p = projectName(s.cwd); if (s.lastActivity && !(newest.get(p)?.lastActivity >= s.lastActivity)) newest.set(p, s); }
     for (const s of this.sessions.values()) {
-      if (!s.lastActivity || now - s.lastActivity > 7 * 86400e3) continue;
+      if (!s.lastActivity || (now - s.lastActivity > 7 * 86400e3 && newest.get(projectName(s.cwd)) !== s)) continue;
       const st = this.status(s, now);
       const subs = [...s.pending.values()].filter((p) => p.cat === 'task' && !p.sub).map((p) => ({ label: p.label, since: p.ts }));
       sessions.push({

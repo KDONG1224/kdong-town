@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 
 // 월律按本机时区
@@ -9,7 +10,9 @@ export const localDate = (ts) => dateFmt.format(new Date(ts));
 /** 本机时区 HH:MM，用于统计활성분 */
 export const localMinute = (ts) => minuteFmt.format(new Date(ts));
 
-export const projectName = (cwd) => (cwd ? path.basename(cwd) || cwd : '알 수 없는 프로젝트');
+// kdong: 봇이 하위 폴더(~/projects/wedding-agent/monitor 등)로 cd 해도 그 봇으로 친다 — ~/projects/<이름>/… 이면 <이름>
+const PROJECTS = path.join(os.homedir(), 'projects') + path.sep;
+export const projectName = (cwd) => (!cwd ? '알 수 없는 프로젝트' : cwd.startsWith(PROJECTS) ? cwd.slice(PROJECTS.length).split(path.sep)[0] : path.basename(cwd) || cwd);
 
 export const clip = (s, n = 80) => {
   if (s == null) return '';
