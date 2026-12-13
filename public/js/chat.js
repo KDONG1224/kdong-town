@@ -415,7 +415,7 @@ export class Chat {
     const q = { text: text || '(첨부)', note, via: '타운', ts: Date.now() };
     this.pending.push(q);
     this.load(true);
-    const fail = (m) => { this.pending = this.pending.filter((q) => q.text !== (text || '(첨부)')); this.log.insertAdjacentHTML('beforeend', `<div class="chat-empty err">${esc(m)}</div>`); };
+    const fail = (m) => { this.pending = this.pending.filter((q) => q.text !== (text || '(첨부)')); const d = document.createElement('div'); d.className = 'chat-empty err'; d.textContent = m; this.log.appendChild(d); setTimeout(() => d.remove(), 6000); };
     try {
       const paths = [];
       for (const f of files) {
@@ -429,7 +429,7 @@ export class Chat {
       if (!r.ok) return fail(r.error || '보내지 못했어요');
       // kdong: 서버가 봇 입력창에 넣었으면 바로 '보냄'으로. 봇 기록에 뜰 때까지 '보내는 중'으로 두지 않는다
       if (!r.queued) { q.sent = true; this.load(false); }
-      if (r.queued) this.log.insertAdjacentHTML('beforeend', '<div class="chat-empty">봇이 일하는 중이라 줄 세워 뒀어요. 끝나면 바로 넣을게요</div>');
+      // kdong: 줄 선 지시는 말풍선의 '대기 중'으로 보인다. 따로 안내 줄을 붙이면 rows 밖이라 안 지워져 쌓였다
       this.onSent?.(project);
     } catch (e) { fail(e.message); }
   }
