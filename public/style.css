@@ -778,3 +778,6 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 .skel-tbl i { margin: 0; width: auto !important; }
 .demo-only [data-restart], .demo-only #push-ask, .demo-only #usage, .demo-only [data-tab="config"], .demo-only [data-tab="mcp"], .demo-only [data-tab="schedule"], .demo-only #fold-sched { display: none !important; }
 .demo-only .chat-input textarea:disabled, .demo-only .chat-input .send:disabled, .demo-only .chat-input .plus:has(:disabled) { opacity: 0.55; cursor: not-allowed; }
+/* kdong 12-14: 4글자 이름(행복주택)+상태점+새 글 점이 안 잘리게 */
+.chat-panel .chat-bots { width: 104px; }
+@media (max-width: 700px) { .chat-panel .chat-bots { width: 100px; } }
