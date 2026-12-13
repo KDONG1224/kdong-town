@@ -100,8 +100,8 @@ for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) RING.push([i * (DIST
 RING.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 // kdong: 4구역은 본부 기준 고정 자리. 광장(로컬 +x)이 본부를 보게 돌린다
 const HQ_GAP = 34, HQ_R = 12; // 본부 중심~구역 중심, 본부 반지름, 구역 광장 자르는 로컬 x
-const SLOT_PICK = { 2: [2, 4], 3: [1, 3, 5], 4: [0, 2, 4, 6] }; // 봇 수 → 쓰는 작업장 자리
-const SLOT_ZS = { 2: [-6, 6], 3: [-10, 0, 10], 4: [-13.5, -4.5, 4.5, 13.5] }; // 그 자리의 새 z
+const SLOT_PICK = { 2: [2, 4], 3: [1, 3, 5], 4: [0, 2, 4, 6], 5: [0, 1, 3, 5, 6] }; // 봇 수 → 쓰는 작업장 자리
+const SLOT_ZS = { 2: [-6, 6], 3: [-10, 0, 10], 4: [-13.5, -4.5, 4.5, 13.5], 5: [-14, -7, 0, 7, 14] }; // 그 자리의 새 z
 const PONDS = [[22, 22, 4.5], [-22, 22, 3.8], [22, -22, 3.8], [-22, -22, 4.5]];
 const DIRS = { n: [[0, -HQ_GAP], -Math.PI / 2], s: [[0, HQ_GAP], Math.PI / 2], e: [[HQ_GAP, 0], Math.PI], w: [[-HQ_GAP, 0], 0] };
 function placeDistrict(agent) {
