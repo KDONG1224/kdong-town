@@ -24,9 +24,10 @@ export function resumeQueue(isBusy) { if ([...queue.values()].some((l) => l.leng
 async function promptText(sess) {
   // -e 로 색 정보까지 받아서, 흐리게(ESC[2m) 그려진 글은 뺀다. Claude Code 가 입력창에 흐리게 띄우는 '추천 문장'은
   // 실제 입력이 아니라서 지울 수도 없고 지울 필요도 없다(예전엔 이걸 남은 글로 오해했다)
+  // kdong 12-14: 줄 끝까지 흐린 채로 끝나면(닫는 코드 없음) 못 걸러 대기열이 영영 멈췄다 → 줄 끝($)도 끝으로 본다
   const pane = (await run('tmux', ['capture-pane', '-ept', sess])).stdout.split('\n');
   const line = pane.filter((l) => l.replace(/\x1b\[[0-9;]*m/g, '').startsWith('❯')).pop() || '';
-  const typed = line.replace(/\x1b\[2m[\s\S]*?(?=\x1b\[(?:0|22)?m)/g, '').replace(/\x1b\[[0-9;]*m/g, '');
+  const typed = line.replace(/\x1b\[2m[\s\S]*?(?=\x1b\[(?:0|22)?m|$)/g, '').replace(/\x1b\[[0-9;]*m/g, '');
   return typed.replace(/^❯\s?/, '').trim();
 }
 
