@@ -206,9 +206,13 @@ export class Chat {
         this.addFiles([new File([t], `붙여넣은글_${stamp}.txt`, { type: 'text/plain' })]);
       }
     });
-    el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
-    el.addEventListener('dragleave', (e) => { if (e.target === el) el.classList.remove('drop'); });
-    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); this.addFiles(e.dataTransfer?.files || []); });
+    // kdong 12-14: 안쪽 요소를 지나며 나가면 dragleave 의 target 이 자식이라 점선이 남았다 → 들어온 횟수로 센다
+    let depth = 0; const off = () => { depth = 0; el.classList.remove('drop'); };
+    el.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; el.classList.add('drop'); });
+    el.addEventListener('dragover', (e) => e.preventDefault());
+    el.addEventListener('dragleave', () => { if (--depth <= 0) off(); });
+    for (const t of ['dragend', 'drop', 'pointermove']) addEventListener(t, (e) => { if (t !== 'pointermove' || !e.buttons) el.classList.contains('drop') && off(); });
+    el.addEventListener('drop', (e) => { e.preventDefault(); off(); this.addFiles(e.dataTransfer?.files || []); });
     this.filesEl.addEventListener('click', (e) => { const x = e.target.closest('[data-rm]'); if (x) { this.files.splice(+x.dataset.rm, 1); this.drawFiles(); } });
     // 사진은 새 탭 대신 화면 위 뷰어로. 같은 말풍선의 사진끼리 ←/→ 로 넘긴다
     this.viewer = document.createElement('div');
