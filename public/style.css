@@ -781,3 +781,5 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 /* kdong 12-14: 4글자 이름(행복주택)+상태점+새 글 점이 안 잘리게 */
 .chat-panel .chat-bots { width: 104px; }
 @media (max-width: 700px) { .chat-panel .chat-bots { width: 100px; } }
+/* kdong 12-15: 새 버전 알림 버튼 */
+#new-ver { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); z-index: 9999; border: 0; border-radius: 999px; padding: 9px 16px; background: #3c4250; color: #fff; font: inherit; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.25); cursor: pointer; }

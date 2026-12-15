@@ -107,6 +107,18 @@ function warmPack() {
   const big = ['assets/district.glb', 'assets/props.glb', 'assets/factories.glb', 'assets/trees.glb', 'assets/town.json'].map((f) => path.join(PUBLIC, f));
   for (const f of big) fs.stat(f, (e, st) => { if (e) return; fs.readFile(f, (e2, buf) => { if (e2) return; zlib.brotliCompress(buf, BR, (e3, br) => { if (!e3) PACK.set(f, { key: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, br }); }); }); });
 }
+// kdong 12-15: 앱 버전 = 화면 파일(html·js·css) 중 가장 최근 수정 시각. 파일만 바꿔도(서버 재시작 없이) 버전이 바뀐다
+// ponytail: 요청마다 stat 몇십 개 — 5초 캐시로 충분
+let verAt = 0, ver = '';
+function appVersion() {
+  if (Date.now() - verAt < 5000) return ver;
+  let m = 0;
+  for (const f of ['index.html', 'style.css', 'sw.js', ...fs.readdirSync(path.join(PUBLIC, 'js')).map((x) => `js/${x}`)]) {
+    try { m = Math.max(m, fs.statSync(path.join(PUBLIC, f)).mtimeMs); } catch {}
+  }
+  verAt = Date.now(); ver = Math.floor(m).toString(36);
+  return ver;
+}
 function serveFile(res, file, base, req) {
   const resolved = path.resolve(file);
   if (!resolved.startsWith(base + path.sep)) return json(res, { error: 'not found' }, 404);
@@ -229,6 +241,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/online') return isOwner(req) ? json(res, Object.fromEntries((await mcpStatus()).map((b) => [b.project, b.alive && b.plugins.some((x) => x.name === 'discord' && x.running)]))) : json(res, {}, 403); // kdong: 봇 켜짐 = tmux 세션 + 디스코드 연결 살아 있음
     if (p === '/api/mcp') return isOwner(req) ? json(res, await mcpStatus()) : json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403); // kdong: 봇별 연결
     if (p === '/api/push/click') { console.log('[push click]', new Date().toISOString(), url.searchParams.get('n'), url.searchParams.get('u')); return json(res, { ok: true }); } // kdong: 알림 누름 진단
+    if (p === '/api/version') return json(res, { v: appVersion() }); // kdong: 열린 앱이 새 버전을 알아채게
     if (p === '/api/push/device') return isOwner(req) ? json(res, { device: await deviceOf(req) }) : json(res, { error: 'forbidden' }, 403); // kdong: 이 기기가 무엇으로 보이는지 확인용
     if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);
     if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만

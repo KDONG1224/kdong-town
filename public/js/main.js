@@ -701,6 +701,26 @@ document.getElementById('sound-preview').addEventListener('click', async () => {
   }
 });
 document.addEventListener('visibilitychange', () => townAudio.setHidden(document.hidden));
+// kdong 12-15: 새 버전 자동 반영 — 홈 화면 앱은 며칠씩 안 닫혀서 옛 화면이 남았다.
+// 앱으로 돌아올 때 바뀌었으면 바로 새로고침, 보고 있는 중엔 위에 '새 버전' 버튼(쓰던 글이 날아가지 않게)
+{
+  let v0 = '';
+  const check = async () => {
+    try {
+      const { v } = await (await fetch('/api/version', { cache: 'no-store' })).json();
+      if (!v0) { v0 = v; return; }
+      if (v === v0) return;
+      const typing = [...document.querySelectorAll('textarea')].some((t) => t.value.trim()); // 쓰던 글이 있으면 자동으로는 안 한다
+      if (!typing && (document.hidden || check.back)) return location.reload();
+      if (document.getElementById('new-ver')) return;
+      const b = document.createElement('button'); b.id = 'new-ver'; b.textContent = '새 버전이 있어요 · 눌러서 새로고침'; b.onclick = () => location.reload();
+      document.body.appendChild(b);
+    } catch {}
+  };
+  check();
+  setInterval(() => { check.back = false; check(); }, 180e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { check.back = true; check(); } });
+}
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { document.getElementById('audio-panel').hidden = true; updateAudioUI(); } });
 syncPrefs();
 const unlockAudio = () => { if ((prefs.sound || prefs.music) && townAudio.ctx?.state !== 'running') townAudio.unlock(); };
