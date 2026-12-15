@@ -11,7 +11,7 @@ import { Tailer } from './tail.js';
 import { ClaudeSource } from './claude.js';
 import { applyHook, ingest, AGENT_ID } from './hooks.js';
 import { listSchedules } from './schedule.js';
-import { publicKey, subscribe, watchPush, pushAll } from './push.js';
+import { publicKey, subscribe, watchPush, pushAll, deviceOf } from './push.js';
 import { usage, watchUsage } from './usage.js';
 import { mcpStatus } from './mcp.js';
 import { configFiles, readConfig, writeConfig, restartBot, scheduleDetail } from './admin.js';
@@ -172,7 +172,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/push/subscribe') { // kdong: 폰 푸시 구독
         if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
-        const r = subscribe(body); return json(res, r, r.status);
+        const r = subscribe(body, await deviceOf(req)); return json(res, r, r.status);
       }
       if (p.startsWith('/api/admin/')) { // kdong: 설정 파일 저장·봇 재시작
         if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
@@ -229,6 +229,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/online') return isOwner(req) ? json(res, Object.fromEntries((await mcpStatus()).map((b) => [b.project, b.alive && b.plugins.some((x) => x.name === 'discord' && x.running)]))) : json(res, {}, 403); // kdong: 봇 켜짐 = tmux 세션 + 디스코드 연결 살아 있음
     if (p === '/api/mcp') return isOwner(req) ? json(res, await mcpStatus()) : json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403); // kdong: 봇별 연결
     if (p === '/api/push/click') { console.log('[push click]', new Date().toISOString(), url.searchParams.get('n'), url.searchParams.get('u')); return json(res, { ok: true }); } // kdong: 알림 누름 진단
+    if (p === '/api/push/device') return isOwner(req) ? json(res, { device: await deviceOf(req) }) : json(res, { error: 'forbidden' }, 403); // kdong: 이 기기가 무엇으로 보이는지 확인용
     if (p === '/api/push/key') return isOwner(req) ? json(res, { key: publicKey() }) : json(res, { error: 'forbidden' }, 403);
     if (p === '/api/schedule/detail' || p.startsWith('/api/admin/')) { // kdong: 파일 내용은 KDONG 만
       if (!isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);

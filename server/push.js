@@ -2,6 +2,9 @@
 // 구독 정보와 VAPID 키는 저장소 밖 파일(.push.json, .vapid.json — gitignore)에 둔다.
 import fs from 'node:fs';
 import webpush from 'web-push';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const run = promisify(execFile);
 import { BOT_NAME } from './groups.js';
 
 const KEYS = new URL('../.vapid.json', import.meta.url);
@@ -17,19 +20,29 @@ const save = () => fs.writeFileSync(SUBS, JSON.stringify(subs), { mode: 0o600 })
 
 export const publicKey = () => vapid.publicKey;
 
-export function subscribe(sub) {
+// kdong 12-15: 알림 기기의 기본 키 = Tailscale 기기. 아이폰 Safari·홈 화면 앱은 저장 공간이 달라도 같은 Tailscale 주소로 들어온다.
+// tailscale serve 가 붙여 주는 X-Forwarded-For(접속한 기기의 100.x 주소) → tailscale whois 로 기기 이름
+const names = new Map();
+export async function deviceOf(req) {
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  if (!/^100\.\d+\.\d+\.\d+$/.test(ip)) return '';
+  if (!names.has(ip)) {
+    try { const w = JSON.parse((await run('tailscale', ['whois', '--json', ip])).stdout); names.set(ip, w.Node?.ComputedName || w.Node?.Name || ip); }
+    catch { return ip; }
+  }
+  return names.get(ip);
+}
+
+export function subscribe(sub, node = '') {
   if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return { status: 400, error: '구독 정보가 이상해요' };
   const isNew = !subs.some((x) => x.endpoint === sub.endpoint);
   const device = typeof sub.device === 'string' ? sub.device.slice(0, 64) : '';
   const host = new URL(sub.endpoint).host;
-  const kind = ['ios', 'android', 'pc'].includes(sub.kind) ? sub.kind : '';
-  // kdong 12-15: 아이폰은 한 대만 쓴다 — Safari·홈 화면 앱이 따로 구독해 알림이 두 번 왔다. 새 ios 구독이 옛 ios 구독을 대신한다
-  // ponytail: 아이폰·아이패드 둘 다 받고 싶어지면 기기 이름을 받아 구분
-  const sameKind = (x) => kind === 'ios' && (x.kind === 'ios' || (!x.kind && /push\.apple\.com/.test(new URL(x.endpoint).host)));
-  // 같은 기기의 옛 구독은 지운다(아이폰은 구독이 바뀌어도 옛 주소로도 계속 배달돼 알림이 두 번 왔다).
-  // ponytail: id 없는 옛 구독은 같은 푸시 서비스면 같이 지운다 — 다른 기기는 Town 을 한 번 열면 다시 등록된다
-  subs = subs.filter((x) => x.endpoint !== sub.endpoint && !sameKind(x) && !(device && (x.device === device || (!x.device && new URL(x.endpoint).host === host))))
-    .concat({ endpoint: sub.endpoint, keys: sub.keys, device, kind, at: Date.now() });
+  // 같은 Tailscale 기기의 옛 구독은 지운다. node 를 모르면(예전 방식) 브라우저 id 로
+  // ponytail: node 없는 옛 구독은 같은 푸시 서비스(애플/구글)면 같이 지운다 — 다른 기기는 Town 을 한 번 열면 다시 등록된다
+  subs = subs.filter((x) => x.endpoint !== sub.endpoint && !(node && (x.node === node || (!x.node && new URL(x.endpoint).host === host)))
+    && !(device && (x.device === device || (!x.node && !x.device && new URL(x.endpoint).host === host))))
+    .concat({ endpoint: sub.endpoint, keys: sub.keys, device, node, at: Date.now() });
   save();
   // 처음 연결된 기기엔 확인용 알림 한 번
   if (isNew) webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify({ title: 'KDONG Town', body: '이 기기로 알림이 연결됐어요', tag: 'hello', url: '/' })).catch(() => {});
