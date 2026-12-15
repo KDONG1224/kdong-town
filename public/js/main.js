@@ -717,6 +717,8 @@ addEventListener('click', () => { if (!DEMO_ONLY && 'Notification' in window && 
 // kdong: 폰 푸시 — 서비스 워커 등록 후, 알림이 허용돼 있으면 구독을 서버에 알린다(Town 을 닫아도 알림이 오게)
 // 기기마다 고정 id — 같은 기기가 새 구독을 받으면 옛 구독을 서버가 지워서 알림이 두 번 오지 않게
 const deviceId = () => { try { let d = localStorage.getItem('kdong:device'); if (!d) localStorage.setItem('kdong:device', (d = crypto.randomUUID())); return d; } catch { return ''; } };
+// kdong 12-15: 아이폰은 Safari 와 홈 화면 앱의 저장 공간이 달라 deviceId 가 둘 → 서버가 kind 로 하나만 남긴다
+const devKind = () => /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'pc';
 async function setupPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
   try {
@@ -731,7 +733,8 @@ async function setupPush() {
       const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4));
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
     }
-    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sub.toJSON(), device: deviceId() }) });
+    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sub.toJSON(), device: deviceId(), kind: devKind() }) });
+    try { localStorage.setItem('kdong:pushOn', '1'); } catch {} // 이 기기는 푸시로 받으니 화면 알림은 끈다(겹쳐서 2~3개 왔다)
   } catch (e) { console.warn('push', e); }
 }
 if (DEMO_ONLY) document.body.classList.add('demo-only'); // kdong: 공개 데모 — 푸시·사용 한도 없음, 관리 버튼 숨김

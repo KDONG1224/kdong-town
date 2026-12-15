@@ -54,6 +54,7 @@ export const alerts = {
 
   push(title, body, tag, sid, open) {
     if (!this.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try { if (localStorage.getItem('kdong:pushOn') === '1') return; } catch {} // kdong: 푸시가 같은 알림을 이미 보낸다
     try {
       const n = new Notification(title, { body, tag, silent: true });
       n.onclick = () => { window.focus(); if (sid) open?.(sid); n.close(); };
