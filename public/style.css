@@ -517,7 +517,8 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 .msg.me .bub p { line-height: 1.55; }
 .chat-log { gap: 12px; }
 /* kdong: 말풍선 모서리 리본(출처) — 내 말은 오른쪽 위, 봇은 왼쪽 위 */
-.msg.bot .md, .msg.me .bub { position: relative; overflow: hidden; }
+.msg.bot .md, .msg.me .bub { position: relative; }
+.msg .rib { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .msg .src { position: absolute; top: 9px; width: 78px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: 0.03em; line-height: 15px; color: #fff; pointer-events: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
 .msg.me .src { right: -22px; transform: rotate(45deg); }
 .msg.bot .src { left: -22px; transform: rotate(-45deg); }
@@ -783,10 +784,13 @@ html, body, button, a, input, textarea, .chat-panel, .card { touch-action: manip
 @media (max-width: 700px) { .chat-panel .chat-bots { width: 100px; } }
 /* kdong 12-15: 새 버전 알림 버튼 */
 #new-ver { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); z-index: 9999; border: 0; border-radius: 999px; padding: 9px 16px; background: #3c4250; color: #fff; font: inherit; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.25); cursor: pointer; }
-/* kdong 12-19: 메시지 숨기기 × — 시간 글자 위 빈자리에 겹쳐 띄워서 자리를 안 바꾼다(올리면 줄이 다시 감겨 깜빡이던 문제) */
-.msg .meta { position: relative; }
-.msg .hide { position: absolute; bottom: calc(100% + 4px); left: 50%; margin-left: -10px; z-index: 1; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(31, 35, 41, 0.55); color: #fff; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; padding: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+/* kdong 12-19: 메시지 숨기기 × — 모달 닫기처럼 말풍선 위 모서리(띠 반대쪽)에 걸쳐 띄운다. 자리를 안 차지해서 깜빡임 없음 */
+.msg .hide { position: absolute; top: -7px; z-index: 1; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(31, 35, 41, 0.55); color: #fff; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; padding: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .msg .hide:hover, .msg .hide:focus-visible { background: #e5484d; outline: none; }
+/* 메시지끼리 간격이 좁아도 × 가 윗줄에 안 가리게 */
+.msg.bot .hide { right: -7px; }
+.msg.me .hide { left: -7px; }
+.msg .hide { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); background: #3c4250; }
 @media (hover: hover) { .msg:hover .hide { opacity: 1; pointer-events: auto; } }
 .msg.sel .hide, .msg .hide:focus-visible { opacity: 1; pointer-events: auto; }
 .msg.sel .bub, .msg.sel .md { box-shadow: inset 0 0 0 2px #2563c9; }

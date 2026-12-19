@@ -88,7 +88,7 @@ function skeleton(p) {
 }
 
 const took = (ms) => !ms ? '' : ms < 1000 ? `${(ms / 1000).toFixed(1)}s` : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
-const tag = (via) => (via ? `<span class="src ${via === '디스코드' ? 'dc' : 'town'}">${via === '디스코드' ? 'DISCORD' : 'TOWN'}</span>` : ''); // 출처 태그
+const tag = (via) => (via ? `<span class="rib"><span class="src ${via === '디스코드' ? 'dc' : 'town'}">${via === '디스코드' ? 'DISCORD' : 'TOWN'}</span></span>` : ''); // 출처 태그(띠는 .rib 안에서만 잘라 말풍선 밖 × 가 안 잘리게)
 const hhmm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** 로그의 사람 쪽 글을 말풍선으로: 타운 지시·디스코드 메시지만 남기고 시스템 알림류는 뺀다 */
@@ -389,8 +389,8 @@ export class Chat {
         return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}" title="${esc([a.detail || a.label, a.errText].filter(Boolean).join('\n'))}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
       }
       const x = it.held ? `<button type="button" class="hide" data-cancel="${it.ts}" title="보내지 않고 취소" aria-label="취소">×</button>` : it.key ? `<button type="button" class="hide" data-hide="${esc(it.key)}" title="이 메시지 숨기기" aria-label="숨기기">×</button>` : '';
-      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${x}${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
-      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${x}${hhmm(it.ts)}</span></div></div>`;
+      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${x}${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
+      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${x}${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
     });
     // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.
     // 줄마다 비교해서 내용이 바뀐 줄만 갈아 끼운다(봇이 일하는 동안에도 지난 줄은 그대로 남는다)
