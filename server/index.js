@@ -1,7 +1,8 @@
 import zlib from 'node:zlib';
 import { GROUPS } from './groups.js';
-import { sendCommand, queued, setOnQueue, resumeQueue } from './command.js';
+import { sendCommand, cancelCommand, queued, setOnQueue, resumeQueue } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
+import { hiddenList, setHidden } from './hidden.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -191,6 +192,10 @@ const server = http.createServer(async (req, res) => {
         const r = p === '/api/admin/file' ? writeConfig(body) : p === '/api/admin/restart' ? restartBot(String(body.project || '')) : { status: 404, error: 'not found' };
         return json(res, r, r.status);
       }
+      if (p === '/api/hidden' || p === '/api/command/cancel') { // kdong: 메시지 숨기기·대기 지시 취소
+        if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+        const r = p === '/api/hidden' ? setHidden(body) : cancelCommand(body); return json(res, r, r.status);
+      }
       if (p === '/api/command' && !origin) return json(res, { error: 'origin 필요' }, 403);
       if (p === '/api/command') { const r = await sendCommand(req, body, isBusy); return json(res, r, r.status); } // kdong: 지휘
       // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
@@ -226,6 +231,7 @@ const server = http.createServer(async (req, res) => {
       const before = Math.max(0, Math.floor(+url.searchParams.get('before') || 0));
       return json(res, await conversations.read(session, { limit, before }));
     }
+    if (p === '/api/hidden') return isOwner(req) ? json(res, hiddenList()) : json(res, [], 403);
     if (p === '/api/command/queue') return json(res, queued(url.searchParams.get('project'))); // kdong: 대기 중 지시
     if (p === '/api/file') { // kdong: 채팅 첨부 보기
       if (!isOwner(req)) return json(res, { error: 'forbidden' }, 403);

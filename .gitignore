@@ -12,3 +12,4 @@ backups/
 local
 local/
 public/fonts/*.otf
+.hidden.json

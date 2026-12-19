@@ -242,9 +242,34 @@ export class Chat {
       navigator.clipboard?.writeText(b.closest('.codeblk').querySelector('pre').textContent).then(() => { b.textContent = '복사됨'; setTimeout(() => (b.textContent = '복사'), 1500); }, () => {});
     });
     this.log.addEventListener('click', (e) => { const a = e.target.closest('[data-acts] > button'); if (!a) return; const k = a.parentElement.dataset.acts; this.openActs.has(k) ? this.openActs.delete(k) : this.openActs.add(k); this.load(false); });
+    // kdong 12-19: 메시지 숨기기(PC는 올리면, 폰은 꾹 누르면 버튼). 대기 중 지시는 취소
+    let press;
+    this.log.addEventListener('pointerdown', (e) => { const m = e.target.closest('.msg'); clearTimeout(press); if (m && e.pointerType !== 'mouse') press = setTimeout(() => { for (const o of this.log.querySelectorAll('.msg.sel')) o.classList.remove('sel'); m.classList.add('sel'); navigator.vibrate?.(15); }, 500); });
+    for (const t of ['pointerup', 'pointercancel', 'pointermove']) this.log.addEventListener(t, (e) => { if (t !== 'pointermove' || Math.abs(e.movementY) > 4) clearTimeout(press); });
+    this.log.addEventListener('contextmenu', (e) => { if (e.target.closest('.msg') && matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
+    this.log.addEventListener('click', async (e) => {
+      const h = e.target.closest('[data-hide]'), c = e.target.closest('[data-cancel]');
+      if (!h && !c) { if (!e.target.closest('.msg.sel')) for (const o of this.log.querySelectorAll('.msg.sel')) o.classList.remove('sel'); return; }
+      if (c) {
+        const r = await (await fetch('/api/command/cancel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: this.project, ts: +c.dataset.cancel }) })).json().catch(() => ({}));
+        if (!r.ok) this.toast(r.error || '취소하지 못했어요'); return this.load(false);
+      }
+      const key = h.dataset.hide; this.hidden.add(key); this.load(false);
+      const put = (hide) => fetch('/api/hidden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, hide }) }).then((r) => r.json()).catch(() => ({}));
+      if (!(await put(true)).ok) { this.hidden.delete(key); this.load(false); return this.toast('숨기지 못했어요'); }
+      this.toast('메시지를 숨겼어요', '되돌리기', async () => { if ((await put(false)).ok) { this.hidden.delete(key); this.load(false); } });
+    });
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); this.send(); } });
     this.input.addEventListener('input', () => { this.input.style.height = 'auto'; this.input.style.height = `${Math.min(120, this.input.scrollHeight)}px`; });
+  }
+
+  toast(msg, act, fn) {
+    this.toastEl?.remove();
+    const d = this.toastEl = document.createElement('div'); d.className = 'chat-toast'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span>${esc(msg)}</span>${act ? `<button type="button">${esc(act)}</button>` : ''}`;
+    d.querySelector('button')?.addEventListener('click', () => { d.remove(); fn(); });
+    this.el.appendChild(d); setTimeout(() => d.remove(), 6000);
   }
 
   get open_() { return !this.el.hidden; }
@@ -324,6 +349,7 @@ export class Chat {
     try { r = await (await fetch(`/api/session/${encodeURIComponent(s.id)}/messages?limit=${this.limit || 30}`)).json(); } catch { return; }
     const first = (r.messages || []).find((m) => m.ts)?.ts || Date.now() - 3600e3;
     try { ev = await (await fetch(`/api/events?sid=${encodeURIComponent(s.id)}&since=${first}&limit=400`)).json(); } catch {}
+    if (!this.hidden) try { this.hidden = new Set(await (await fetch('/api/hidden')).json()); } catch { this.hidden = new Set(); } // kdong: 숨긴 메시지
     let held = [];
     try { held = await (await fetch(`/api/command/queue?project=${encodeURIComponent(p)}`)).json(); } catch {}
     if (p !== this.project) return;
@@ -333,10 +359,10 @@ export class Chat {
     // 디스코드로 받은 일은 디스코드로 보낸 답만, 타운 지시는 터미널 답을 보여 준다(봇의 터미널 요약은 겹치니 뺀다)
     let lastVia = '';
     for (const m of r.messages || []) {
-      if (m.role === 'user') { const x = mine(m.text || ''); if (x) { items.push({ me: true, ...x, ts: m.ts }); lastVia = x.via; } }
+      if (m.role === 'user') { const x = mine(m.text || ''); if (x) { items.push({ me: true, ...x, ts: m.ts, key: m.key }); lastVia = x.via; } }
       else if (m.role === 'assistant' && (m.text || '').trim()) {
-        if (m.kind === 'discord') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '디스코드' });
-        else if (lastVia !== '디스코드') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '' });
+        if (m.kind === 'discord') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '디스코드', key: m.key });
+        else if (lastVia !== '디스코드') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '', key: m.key });
       }
     }
     // 작업 기록: 끝난 도구 호출(오류 포함). 디스코드 답장 도구는 말풍선으로 이미 보이니 뺀다
@@ -351,6 +377,7 @@ export class Chat {
     // 연달은 작업 기록은 한 줄로 접는다
     const rows = [];
     for (const it of items) {
+      if (it.key && this.hidden.has(it.key)) continue;
       const last = rows.at(-1);
       if (it.act && last?.acts) last.acts.push(it); else rows.push(it.act ? { acts: [it], ts: it.ts } : it);
     }
@@ -361,8 +388,9 @@ export class Chat {
         const head = `${it.acts.length > 1 ? `작업 ${it.acts.length}개` : '작업'}${span ? ` · ${took(span)}` : ''} · ${esc(tail.label)}${errs ? ` · <em>실패 ${errs}</em>` : ''}`;
         return `<div class="acts${open ? ' open' : ''}" data-acts="${key}"><button type="button">${open ? '▾' : '▸'} ${head}</button>${open ? `<ol>${it.acts.map((a) => `<li class="${a.err ? 'err' : ''}" title="${esc([a.detail || a.label, a.errText].filter(Boolean).join('\n'))}">${a.sub ? '↳ ' : ''}${esc(a.label)} <span>${a.dur ? `${took(a.dur)} · ` : ''}${hhmm(a.ts)}</span></li>`).join('')}</ol>` : ''}</div>`;
       }
-      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
-      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
+      const x = it.held ? `<button type="button" class="hide" data-cancel="${it.ts}" title="보내지 않고 취소">취소</button>` : it.key ? `<button type="button" class="hide" data-hide="${esc(it.key)}" title="이 메시지 숨기기">숨기기</button>` : '';
+      if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}">${x}<span class="meta">${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
+      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span>${x}</div></div>`;
     });
     // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.
     // 줄마다 비교해서 내용이 바뀐 줄만 갈아 끼운다(봇이 일하는 동안에도 지난 줄은 그대로 남는다)

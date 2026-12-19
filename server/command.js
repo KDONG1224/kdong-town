@@ -84,3 +84,12 @@ export function queued(project) {
   const sess = String(project || '').replace(/-agent$/, '');
   return (queue.get(sess) || []).map((q) => ({ text: q.text, ts: q.ts }));
 }
+
+/** kdong 12-19: 아직 봇에 안 넣은(대기 중) 지시 취소 — 이건 진짜 지운다 */
+export function cancelCommand(body) {
+  const sess = String(body.project || '').replace(/-agent$/, ''), list = queue.get(sess) || [];
+  const i = list.findIndex((q) => q.ts === +body.ts);
+  if (i < 0) return { status: 404, error: '이미 봇에게 들어갔어요' };
+  list.splice(i, 1); save(); onQueue(list[0]?.project || body.project);
+  return { status: 200, ok: true };
+}

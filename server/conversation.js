@@ -61,7 +61,7 @@ export class MessageBuffer {
       if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value);
     }
     const stored = text.slice(0, this.maxMessageChars).replace(/[\uD800-\uDBFF]$/, '');
-    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: raw.kind === 'commentary' || raw.kind === 'discord' ? raw.kind : 'message', truncated: stored.length < text.length, source: raw.source });
+    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: raw.kind === 'commentary' || raw.kind === 'discord' ? raw.kind : 'message', truncated: stored.length < text.length, source: raw.source, key: sourceKey }); // kdong: key = 숨기기용 고정 id
     this.chars += stored.length;
     while (this.messages.length > this.maxMessages || this.chars > this.maxChars) {
       this.chars -= this.messages.shift().text.length;
