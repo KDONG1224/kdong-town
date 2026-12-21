@@ -28,12 +28,15 @@ export function upload(req) {
   });
 }
 
-export function serveFile(res, p) {
+export function serveFile(res, p, req) {
   let real;
   try { real = fs.realpathSync(String(p || '')); } catch { res.writeHead(404); return res.end(); }
   if (!ROOTS.some((r) => real.startsWith(r + path.sep))) { res.writeHead(403); return res.end(); }
   const type = TYPES[path.extname(real).toLowerCase()] || 'application/octet-stream';
-  res.writeHead(200, { 'content-type': type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff',
+  // kdong: 같은 경로를 고쳐 다시 줘도 옛 파일이 보이던 문제 — 매번 확인(no-cache), 안 바뀌었으면 304
+  const st = fs.statSync(real), etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  if (req?.headers['if-none-match'] === etag) { res.writeHead(304, { etag }); return res.end(); }
+  res.writeHead(200, { 'content-type': type, 'cache-control': 'private, no-cache', etag, 'x-content-type-options': 'nosniff',
     'content-disposition': `${type.startsWith('image/') || type === 'application/pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(path.basename(real))}` });
   fs.createReadStream(real).pipe(res);
 }

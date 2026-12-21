@@ -235,7 +235,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/command/queue') return json(res, queued(url.searchParams.get('project'))); // kdong: 대기 중 지시
     if (p === '/api/file') { // kdong: 채팅 첨부 보기
       if (!isOwner(req)) return json(res, { error: 'forbidden' }, 403);
-      return serveUpload(res, url.searchParams.get('p'));
+      return serveUpload(res, url.searchParams.get('p'), req);
     }
     if (p.startsWith('/api/session/')) {
       const d = activeStore.sessionDetail(decodeURIComponent(p.slice(13)));
