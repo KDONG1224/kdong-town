@@ -127,21 +127,27 @@ export function workVerb(tool = '') {
   return '생각하는 중';
 }
 
-// kdong: 안 읽은 답 — 봇별로 마지막으로 본 시각을 기기에 적어 두고, 그 뒤에 턴이 끝났으면 '새 답'
-const SEEN = 'kdong:seen';
-const seenAll = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || {}; } catch { return {}; } };
-export function markSeen(project, ts = Date.now()) {
-  const m = seenAll();
-  if ((m[project] || 0) >= ts) return;
-  m[project] = ts;
-  try { localStorage.setItem(SEEN, JSON.stringify(m)); } catch {}
+// kdong 12-22: 안 읽은 답 — 읽은 시각을 서버에 하나로 둔다(기기 공용). 예전엔 기기마다 localStorage 라 폰에서 읽어도 노트북 점이 안 사라졌다.
+let seen = {};        // 서버가 상태에 실어 주는 읽음 기록(봇 → 시각)
+let seenJson = '';
+const seenAll = () => seen;
+/** 상태(onState)에서 서버 읽음 기록을 받아 맞춘다. 바뀐 때만 다시 그린다 */
+export function setSeenMap(m) {
+  if (!m || typeof m !== 'object') return;
+  const j = JSON.stringify(m); if (j === seenJson) return;
+  seenJson = j; seen = m;
   dispatchEvent(new Event('kdong:seen'));
 }
+export function markSeen(project, ts = Date.now()) {
+  if ((seen[project] || 0) >= ts) return;
+  seen = { ...seen, [project]: ts }; seenJson = JSON.stringify(seen); // 바로 반영(서버 왕복 기다리지 않고)
+  dispatchEvent(new Event('kdong:seen'));
+  try { fetch('/api/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, ts }) }); } catch {}
+}
 export function unread(project, sessions) {
-  const m = seenAll();
   const end = Math.max(0, ...sessions.filter((x) => x.project === project).map((x) => x.lastTurnEndAt || 0));
-  if (!(project in m)) { if (end) markSeen(project, end); return false; } // 처음 보는 기기면 지금까지는 읽은 걸로
-  return end > m[project];
+  if (!(project in seen)) { if (end) markSeen(project, end); return false; } // 처음이면 지금까지는 읽은 걸로
+  return end > seen[project];
 }
 
 // kdong: 알림용 평문 — 마크다운 기호·첨부 표시를 걷어 낸다

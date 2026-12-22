@@ -7,6 +7,8 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 import { BOT_NAME } from './groups.js';
 import { ASK_TOOLS } from './util.js';
+import { seenAt } from './seen.js';
+const SUPPRESS_MS = 45e3; // kdong: 최근 이 시간 안에 (어느 기기로든) 읽은 봇이면 = 보고 있는 중 → 알림 안 보냄
 
 const KEYS = new URL('../.vapid.json', import.meta.url);
 const SUBS = new URL('../.push.json', import.meta.url);
@@ -52,6 +54,8 @@ export function subscribe(sub, node = '') {
 
 // tag 는 알림마다 다르게(같은 tag 면 아이폰이 소리·배너 없이 조용히 바꿔 끼워서 '안 온' 것처럼 보였다). 페이지 알림과는 같은 값이라 둘이 겹치면 하나로
 async function send(title, body, project, tag) {
+  // kdong 12-22: 방금 그 봇 대화를 읽었으면(보고 있는 중) 모든 기기에 안 울린다. pushAll(project 없음)은 그대로 보냄
+  if (project && Date.now() - seenAt(project) < SUPPRESS_MS) { console.log('[push 억제]', new Date().toISOString(), title, '(최근 읽음)'); return; }
   const payload = JSON.stringify({ title, body, url: project ? `/?bot=${encodeURIComponent(project)}` : '/', tag: tag || project || 'town' });
   for (const s of [...subs]) {
     try { const r = await webpush.sendNotification(s, payload, { TTL: 3600, urgency: 'high' }); console.log('[push]', new Date().toISOString(), title, r.statusCode); }

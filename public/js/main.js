@@ -21,7 +21,7 @@ import { GROUPS, BOT_NAME, DEMO_ONLY } from './groups.js';
 import { NpcSystem } from './npcs.js';
 import { Chat } from './chat.js';
 import './tooltip.js'; // kdong: shadcn 모양 공통 툴팁
-import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth, workVerb, plainText } from './util.js';
+import { AGENT, CAT, STATUS, clamp, esc, fmtDur, displayTitle, loadPrefs, savePrefs, setAgents, localParts, smooth, workVerb, plainText, setSeenMap } from './util.js';
 
 const prefs = loadPrefs();
 let demoMode = false, currentRun = 0, modeBusy = false, modeEpoch = 0, stream = null;
@@ -264,6 +264,7 @@ function onState(s) {
   collaboration.setState(s);
   hud.setDemo(s.demo || null, modeBusy);
   setAgents(s.agents);
+  setSeenMap(s.seen); // kdong: 서버 읽음 기록(기기 공용)으로 안 읽음 점 맞춤
   // 被제거的 agent：街区、角色、소포월起收走
   const live = new Set([...(s.agents || []).map((a) => a.id), ...s.sessions.map((x) => x.agent)]);
   for (const id of Object.keys(world.districts)) {

@@ -13,3 +13,4 @@ local
 local/
 public/fonts/*.otf
 .hidden.json
+.seen.json

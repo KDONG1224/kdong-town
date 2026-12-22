@@ -3,6 +3,7 @@ import { GROUPS } from './groups.js';
 import { sendCommand, cancelCommand, queued, setOnQueue, resumeQueue, interrupt } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import { hiddenList, setHidden } from './hidden.js';
+import { seenMap, setSeen } from './seen.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,9 +73,10 @@ const isBusy = (proj) => store.snapshot().sessions.some((x) => x.project === pro
 resumeQueue(isBusy);
 setOnQueue((project) => broadcast('command', { project })); // kdong: 채팅 대기 지시 갱신
 demo.listeners.add((ev) => broadcast('event', ev, true));
+const withSeen = (snap) => ({ ...snap, seen: seenMap() }); // kdong: 안 읽음 점을 기기 사이에 맞추려 읽음 기록을 상태에 실어 보낸다
 setInterval(() => {
   if (!clients.size) return;
-  broadcast('state', store.snapshot());
+  broadcast('state', withSeen(store.snapshot()));
   if ([...clients.values()].some(Boolean)) broadcast('state', demo.snapshot(), true);
 }, 1000);
 setInterval(() => { for (const res of clients.keys()) res.write(': ping\n\n'); }, 20e3);
@@ -198,6 +200,10 @@ const server = http.createServer(async (req, res) => {
         if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
         const r = p === '/api/hidden' ? setHidden(body) : cancelCommand(body); return json(res, r, r.status);
       }
+      if (p === '/api/seen') { // kdong: 봇 대화를 읽은 시각을 서버에 기록(기기 공용)
+        if (!origin || !isOwner(req)) return json(res, { error: 'KDONG 계정의 Tailscale 접속에서만 됩니다' }, 403);
+        const r = setSeen(body); return json(res, r, r.status);
+      }
       if (p === '/api/command' && !origin) return json(res, { error: 'origin 필요' }, 403);
       if (p === '/api/command') { const r = await sendCommand(req, body, isBusy); return json(res, r, r.status); } // kdong: 지휘
       // kdong: 새 Claude 세션 띄우기(작업 보내기·협업 실행)는 Team 한도를 먹으니 막는다
@@ -216,7 +222,7 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => clients.delete(res));
       return;
     }
-    if (p === '/api/state') return json(res, isDemo ? demo.snapshot() : store.snapshot());
+    if (p === '/api/state') return json(res, isDemo ? demo.snapshot() : withSeen(store.snapshot()));
     if (p === '/api/collaboration') return json(res, await activeCollaboration.view(url.searchParams.get('sid')));
     if (p === '/api/agents/detect') return json(res, isDemo ? [] : detectAgents(store));
     if (p === '/api/events') {
