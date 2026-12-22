@@ -15,7 +15,7 @@ export const isOwner = (req) => !!OWNER && req.headers['tailscale-user-login'] =
 
 export function upload(req) {
   return new Promise((resolve) => {
-    const name = path.basename(decodeURIComponent(String(req.headers['x-name'] || 'file'))).replace(/[^\w.\-가-힣]/g, '_').slice(-80) || 'file';
+    const name = path.basename(decodeURIComponent(String(req.headers['x-name'] || 'file'))).normalize('NFC').replace(/[^\w.\-가-힣]/g, '_').slice(-80) || 'file';
     const now = new Date(Date.now() + 9 * 3600e3).toISOString().replace(/[-:T]/g, '').slice(0, 14);
     fs.mkdirSync(UPLOADS, { recursive: true });
     const file = path.join(UPLOADS, `${now}_${Math.random().toString(36).slice(2, 6)}_${name}`); // kdong: 같은 초에 같은 이름(image.png)이 여러 개 와도 안 겹치게
