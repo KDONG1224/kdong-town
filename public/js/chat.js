@@ -354,6 +354,8 @@ export class Chat {
     try { held = await (await fetch(`/api/command/queue?project=${encodeURIComponent(p)}`)).json(); } catch {}
     if (p !== this.project) return;
     this.hasMore = !!r.hasMore && (this.limit || 30) < 300;
+    // kdong 12-22: 이번 턴에 이미 답이 온 시각 — '작업 중'이 멈춘 건지 답하고 뒷일 하는 건지 구분하려고
+    this.repliedTs = Math.max(0, ...(r.messages || []).filter((m) => m.role === 'assistant' && (m.text || '').trim()).map((m) => m.ts || 0));
     const near = this.stick !== false; // kdong: 형이 위로 올려 둔 게 아니면 늘 맨 아래
     const items = [];
     // 디스코드로 받은 일은 디스코드로 보낸 답만, 타운 지시는 터미널 답을 보여 준다(봇의 터미널 요약은 겹치니 뺀다)
@@ -421,7 +423,10 @@ export class Chat {
     if (st === 'working') {
       const cur = s.current?.label ? ` · ${esc(s.current.label)}` : '', subs = s.subagents?.length ? ` · 도우미 ${s.subagents.length}` : '';
       const sec = s.turnStartedAt ? Math.round((Date.now() - s.turnStartedAt) / 1000) : 0;
-      return `<div class="typing"><i></i><i></i><i></i><span>${esc(BOT_NAME[this.project])} 작업 중${cur}${subs}${sec ? ` · ${took(sec * 1000)}` : ''}</span></div>`;
+      // kdong: 이번 턴에 이미 답이 왔는데도 계속 일하면 '답 보냄 · 이어서 작업 중'으로 — 멈춘/에러로 오해 안 하게
+      const replied = this.repliedTs && s.turnStartedAt && this.repliedTs >= s.turnStartedAt;
+      const verb = replied ? '답 보냄 · 이어서 작업 중' : '작업 중';
+      return `<div class="typing"><i></i><i></i><i></i><span>${esc(BOT_NAME[this.project])} ${verb}${cur}${subs}${sec ? ` · ${took(sec * 1000)}` : ''}</span></div>`;
     }
     if (st === 'waiting') return '<div class="typing wait"><span>● 답을 기다리는 중</span></div>';
     return '';
