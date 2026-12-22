@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
 import { BOT_NAME } from './groups.js';
+import { ASK_TOOLS } from './util.js';
 
 const KEYS = new URL('../.vapid.json', import.meta.url);
 const SUBS = new URL('../.push.json', import.meta.url);
@@ -73,6 +74,12 @@ export function watchPush(store, conversations) {
   store.listeners.add(async (ev) => {
     // kdong 12-22: 안전 필터(사이버)에 걸려 중단한 지시 — 폰으로 바로 알림
     if (ev.kind === 'flag') { if (!subs.length) return; const n = BOT_NAME[ev.project] || ev.project; return send(`${n} · 안전 필터`, '사이버 보안으로 분류돼 지시를 중단했어요. 다시 할지 정해 주세요.', ev.project, `flag:${ev.sid}:${ev.ts}`); }
+    // kdong 12-22: 봇이 사용자 선택을 기다릴 때(질문·계획 확인·승인/입력 대기) — 폰 알림. 답은 Town 채팅에서 하면 됨
+    if ((ev.kind === 'toolStart' && ASK_TOOLS.has(ev.tool) && !ev.sub) || (ev.kind === 'wait' && !ev.guess)) {
+      if (!subs.length) return; const n = BOT_NAME[ev.project]; if (!n) return;
+      const what = ev.kind === 'wait' ? ev.reason : ev.label;
+      return send(`${n} · 선택 필요`, clip(what, 120) || 'Town에서 정해 주세요.', ev.project, `ask:${ev.sid}:${ev.toolId || ev.ts}`);
+    }
     if (ev.kind !== 'turnEnd' || !subs.length) return;
     const s = store.sessions.get(ev.sid);
     const name = BOT_NAME[ev.project];

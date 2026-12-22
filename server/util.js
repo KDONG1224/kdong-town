@@ -52,8 +52,9 @@ export function toolLabel(name = '', input = {}) {
     case 'WebFetch': return `탐색 ${clip(safeHost(input.url), 30)}`;
     case 'WebSearch': return `웹 검색 “${clip(input.query, 24)}”`;
     case 'Task': case 'Agent': return `서브에이전트 실행 ${clip(input.description || input.subagent_type, 24)}`;
-    case 'AskUserQuestion': return '질문 있음';
+    case 'AskUserQuestion': return input.questions?.[0]?.question ? `질문: ${clip(input.questions[0].question, 30)}` : '질문 있음';
     case 'ExitPlanMode': return '계획 확인 대기';
+    case 'request_user_input': return input.prompt || input.question ? `입력 대기: ${clip(input.prompt || input.question, 28)}` : '입력 대기';
     case 'TodoWrite': return '할 일 갱신';
     case 'Skill': return `스킬 ${clip(input.skill, 24)}`;
   }
