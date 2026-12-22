@@ -416,7 +416,8 @@ export class Chat {
 
   /** 맨 아래 진행 표시: 지금 하는 일과 경과 시간 */
   typing(s) {
-    const st = this.statusOf(this.project);
+    // kdong 12-22: 지금 보는 세션 상태만 본다. 예전엔 그 봇의 모든 세션 중 가장 바쁜 걸 써서, 옛 세션이 '작업 중'이면 이 대화가 끝나도 표시가 안 꺼졌다
+    const st = s?.status || this.statusOf(this.project);
     if (st === 'working') {
       const cur = s.current?.label ? ` · ${esc(s.current.label)}` : '', subs = s.subagents?.length ? ` · 도우미 ${s.subagents.length}` : '';
       const sec = s.turnStartedAt ? Math.round((Date.now() - s.turnStartedAt) / 1000) : 0;
