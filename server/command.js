@@ -79,6 +79,18 @@ export async function sendCommand(req, body, isBusy = () => false) {
   return { status: 200, ok: true, project, sess, queued: waiting && !!queue.get(sess)?.length };
 }
 
+/** kdong 12-22: 봇이 하던 일을 Town에서 중단 — tmux 세션에 Claude Code 중단키(ESC). 안전 필터에 걸린 지시 끊기용.
+ *  ponytail: 폴링 지연 탓에 드물게 '그 지시'가 아니라 바로 다음 지시를 끊을 수 있다(최선 노력 중단). 끊겨도 다시 시키면 됨. */
+export async function interrupt(project) {
+  const sess = String(project || '').replace(/-agent$/, '');
+  if (!sess) return { ok: false };
+  try {
+    await run('tmux', ['has-session', '-t', sess]);
+    await run('tmux', ['send-keys', '-t', sess, 'Escape']);
+    return { ok: true, sess };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
 /** kdong: 줄 서 있는 지시 목록(새로고침해도 채팅에 '대기 중'으로 보이게) */
 export function queued(project) {
   const sess = String(project || '').replace(/-agent$/, '');

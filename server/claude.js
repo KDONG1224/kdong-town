@@ -85,6 +85,8 @@ export class ClaudeSource {
         if (rec.subtype === 'compact_boundary' && !sub) store.apply({ ...base, kind: 'compact' });
         if (!sub && (rec.subtype === 'stop_hook_summary' || rec.subtype === 'turn_duration')) store.apply({ ...base, kind: 'turnEnd', reason: 'done' });
         if (rec.subtype === 'api_error' || rec.level === 'error') store.apply({ ...base, kind: 'error', text: rec.content || rec.error?.message || 'API 오류' });
+        // kdong 12-22: 안전 필터(사이버)에 걸려 모델이 바뀐 지시 — 중단·알림 트리거
+        if (!sub && rec.subtype === 'model_refusal_fallback') store.apply({ ...base, kind: 'flag', text: rec.content });
         return;
       case 'user':
         return this.handleUser(ctx, rec, base);

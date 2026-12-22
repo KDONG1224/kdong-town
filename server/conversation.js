@@ -23,6 +23,9 @@ export function publicMessages(agent, rec) {
     return [];
   }
   if (agent !== 'codex') { // kdong: 구역 id 가 agent 라 codex 외엔 전부 Claude 로그
+    // kdong 12-22: 안전 필터(사이버)에 걸려 모델이 바뀐 지시 — 채팅에 눈에 띄게 남겨 다시 할지 정하게
+    if (rec.type === 'system' && rec.subtype === 'model_refusal_fallback')
+      return [{ role: 'assistant', text: '⚠️ 이 지시가 안전 필터(사이버 보안)에 걸렸어요. 중단을 시도했어요. 다시 할지 정해 주세요.', ts, source: 'claude', sourceId: `${rec.uuid}:flag`, kind: 'flag' }];
     const channelMsg = rec.type === 'user' && rec.origin?.kind === 'channel'; // kdong: 디스코드 메시지는 isMeta 로 들어온다
     if (!['user', 'assistant'].includes(rec.type) || (rec.isMeta && !channelMsg) || rec.isCompactSummary || rec.isSidechain || rec.message?.role === 'system' || rec.message?.role === 'developer') return [];
     const out = [{ role: rec.type, text: textOf(rec.message?.content), ts, source: 'claude', sourceId: rec.uuid }];
@@ -61,7 +64,7 @@ export class MessageBuffer {
       if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value);
     }
     const stored = text.slice(0, this.maxMessageChars).replace(/[\uD800-\uDBFF]$/, '');
-    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: raw.kind === 'commentary' || raw.kind === 'discord' ? raw.kind : 'message', truncated: stored.length < text.length, source: raw.source, key: sourceKey }); // kdong: key = 숨기기용 고정 id
+    this.messages.push({ id: ++this.seq, role: raw.role, text: stored, ts: timestamp(raw.ts), kind: ['commentary', 'discord', 'flag'].includes(raw.kind) ? raw.kind : 'message', truncated: stored.length < text.length, source: raw.source, key: sourceKey }); // kdong: key = 숨기기용 고정 id
     this.chars += stored.length;
     while (this.messages.length > this.maxMessages || this.chars > this.maxChars) {
       this.chars -= this.messages.shift().text.length;

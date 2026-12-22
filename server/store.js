@@ -169,6 +169,9 @@ export class Store {
       case 'compact':
         out = { kind: 'compact' };
         break;
+      case 'flag': // kdong 12-22: 안전 필터에 걸린 지시 — 중단·알림용
+        out = { kind: 'flag', text: clip(ev.text, 200) };
+        break;
       case 'sessionEnd':
         s.ended = true; s.turnActive = false; s.pending.clear();
         s.hookWait = null; s.softWait = null;

@@ -71,6 +71,8 @@ const plain = (t) => String(t || '')
 /** store 이벤트·상태를 보고 알림 */
 export function watchPush(store, conversations) {
   store.listeners.add(async (ev) => {
+    // kdong 12-22: 안전 필터(사이버)에 걸려 중단한 지시 — 폰으로 바로 알림
+    if (ev.kind === 'flag') { if (!subs.length) return; const n = BOT_NAME[ev.project] || ev.project; return send(`${n} · 안전 필터`, '사이버 보안으로 분류돼 지시를 중단했어요. 다시 할지 정해 주세요.', ev.project, `flag:${ev.sid}:${ev.ts}`); }
     if (ev.kind !== 'turnEnd' || !subs.length) return;
     const s = store.sessions.get(ev.sid);
     const name = BOT_NAME[ev.project];

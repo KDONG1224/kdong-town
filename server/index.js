@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
 import { GROUPS } from './groups.js';
-import { sendCommand, cancelCommand, queued, setOnQueue, resumeQueue } from './command.js';
+import { sendCommand, cancelCommand, queued, setOnQueue, resumeQueue, interrupt } from './command.js';
 import { upload, serveFile as serveUpload, isOwner } from './files.js';
 import { hiddenList, setHidden } from './hidden.js';
 import http from 'node:http';
@@ -64,6 +64,8 @@ const clients = new Map(); // response -> 是否为演示数据流
 const collaboration = new Collaboration({ getStore: () => store, conversations, onChange: () => broadcast('collaboration', {}) });
 const demoCollaboration = new Collaboration({ getStore: () => demo.store, conversations, demo: true, onChange: () => broadcast('collaboration', {}, true) });
 store.listeners.add((ev) => broadcast('event', ev));
+// kdong 12-22: 안전 필터에 걸린 지시는 그 봇 세션을 바로 중단(ESC). 알림은 watchPush 가 따로 보냄
+store.listeners.add(async (ev) => { if (ev.kind === 'flag') console.log('[flag] 안전 필터 — 중단', ev.project, (await interrupt(ev.project)).ok); });
 watchPush(store, conversations); // kdong: 폰 푸시
 watchUsage(pushAll); // kdong: 한도 90% 경고
 const isBusy = (proj) => store.snapshot().sessions.some((x) => x.project === proj && x.status === 'working');

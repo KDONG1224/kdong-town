@@ -362,7 +362,7 @@ export class Chat {
       if (m.role === 'user') { const x = mine(m.text || ''); if (x) { items.push({ me: true, ...x, ts: m.ts, key: m.key }); lastVia = x.via; } }
       else if (m.role === 'assistant' && (m.text || '').trim()) {
         if (m.kind === 'discord') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '디스코드', key: m.key });
-        else if (lastVia !== '디스코드') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '', key: m.key });
+        else if (lastVia !== '디스코드') items.push({ me: false, text: m.text.trim(), ts: m.ts, via: '', key: m.key, flag: m.kind === 'flag' });
       }
     }
     // 작업 기록: 끝난 도구 호출(오류 포함). 디스코드 답장 도구는 말풍선으로 이미 보이니 뺀다
@@ -390,7 +390,7 @@ export class Chat {
       }
       const x = it.held ? `<button type="button" class="hide" data-cancel="${it.ts}" title="보내지 않고 취소" aria-label="취소">×</button>` : it.key ? `<button type="button" class="hide" data-hide="${esc(it.key)}" title="이 메시지 숨기기" aria-label="숨기기">×</button>` : '';
       if (it.me) return `<div class="msg me${it.via === '타운' ? ' town' : ''}${it.wait ? ' wait' : ''}"><span class="meta">${it.held ? '대기 중 · 봇이 일 끝나면 전달' : it.wait ? '보내는 중' : hhmm(it.ts)}</span><div class="bub">${x}${tag(it.via)}${it.note ? `<small>${esc(it.note)}</small>` : ''}${body(it.text, false)}</div></div>`;
-      return `<div class="msg bot"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${x}${tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
+      return `<div class="msg bot${it.flag ? ' flag' : ''}"><div class="who">${esc(BOT_NAME[p])}</div><div class="line"><div class="md">${x}${it.flag ? '' : tag(it.via || '타운')}${body(it.text, true)}</div><span class="meta">${hhmm(it.ts)}</span></div></div>`;
     });
     // 3초마다 통째로 다시 그리면 마우스를 올려 둔 줄이 새 요소로 바뀌어 툴팁이 안 뜬다.
     // 줄마다 비교해서 내용이 바뀐 줄만 갈아 끼운다(봇이 일하는 동안에도 지난 줄은 그대로 남는다)
