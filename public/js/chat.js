@@ -112,7 +112,7 @@ export class Chat {
     const el = (this.el = document.createElement('aside'));
     el.className = 'chat-panel';
     el.hidden = true;
-    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="head-title"><b class="who-name">지휘</b><span class="state"></span></div><button type="button" class="burger fold-btn" data-min aria-label="채팅 접기·펼치기" title="접기·펼치기"><i class="chev"></i></button><button type="button" class="burger" data-restart aria-label="이 봇 재시작" title="이 봇 재시작"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button><button type="button" class="burger" data-x aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    el.innerHTML = `<header><button type="button" class="burger" data-nav aria-label="봇 목록 접기·펼치기" title="봇 목록 접기·펼치기"><svg class="i-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg><svg class="i-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="head-title"><b class="who-name">지휘</b><span class="state"></span></div><button type="button" class="burger" data-max aria-label="채팅창 크게" title="꽉차게"><svg viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4M16 21h4a1 1 0 0 0 1-1v-4"/></svg></button><button type="button" class="burger fold-btn" data-min aria-label="채팅 접기·펼치기" title="접기·펼치기"><i class="chev"></i></button><button type="button" class="burger" data-restart aria-label="이 봇 재시작" title="이 봇 재시작"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button><button type="button" class="burger" data-x aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="chat-body"><nav class="chat-bots" aria-label="봇 목록"></nav><div class="chat-main">
       <div class="chat-log" aria-live="polite"></div>
       <div class="chat-files" hidden></div>
@@ -126,13 +126,13 @@ export class Chat {
     };
     const box = () => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
     try { const b = JSON.parse(localStorage.getItem('kdong:chatBox')); if (b && pc()) put(b); } catch {}
-    addEventListener('resize', () => { if (pc() && el.style.left) put(box()); });
+    addEventListener('resize', () => { if (pc() && el.style.left && !el.classList.contains('max')) put(box()); });
     const edge = (e) => { const r = el.getBoundingClientRect(), k = 10; return { l: e.clientX < r.left + k, r: e.clientX > r.right - k, t: e.clientY < r.top + k, b: e.clientY > r.bottom - k }; };
     const CUR = { lt: 'nwse', rb: 'nwse', rt: 'nesw', lb: 'nesw', l: 'ew', r: 'ew', t: 'ns', b: 'ns' };
     const key = (d) => (d.l ? 'l' : d.r ? 'r' : '') + (d.t ? 't' : d.b ? 'b' : '');
-    el.addEventListener('pointermove', (e) => { if (e.buttons || !pc()) return; const c = CUR[key(edge(e))]; el.style.cursor = c ? `${c}-resize` : ''; el.classList.toggle('edge', !!c); });
+    el.addEventListener('pointermove', (e) => { if (e.buttons || !pc() || el.classList.contains('max')) return; const c = CUR[key(edge(e))]; el.style.cursor = c ? `${c}-resize` : ''; el.classList.toggle('edge', !!c); });
     el.addEventListener('pointerdown', (e) => {
-      if (!pc() || e.button !== 0) return;
+      if (!pc() || e.button !== 0 || el.classList.contains('max')) return;
       const d = edge(e), k = key(d);
       const drag = !k && e.target.closest('header') && !e.target.closest('button');
       if (!k && !drag) return;
@@ -173,6 +173,11 @@ export class Chat {
     const setMin = (on) => { el.classList.toggle('min', on); try { localStorage.setItem('kdong:chatMin', on ? '1' : '0'); } catch {} };
     try { if (localStorage.getItem('kdong:chatMin') === '1') el.classList.add('min'); } catch {}
     el.querySelector('[data-min]').onclick = () => setMin(!el.classList.contains('min'));
+    // kdong: 채팅창 꽉차게 / 원래 크기 토글 (기기에 기억). 꽉차게면 창 크기 조절에도 안 줄어든다
+    const maxBtn = el.querySelector('[data-max]');
+    const setMax = (on) => { el.classList.toggle('max', on); maxBtn.title = on ? '원래 크기' : '꽉차게'; maxBtn.setAttribute('aria-label', on ? '채팅창 원래 크기' : '채팅창 크게'); try { localStorage.setItem('kdong:chatMax', on ? '1' : '0'); } catch {} };
+    try { if (localStorage.getItem('kdong:chatMax') === '1') setMax(true); } catch {}
+    maxBtn.onclick = () => setMax(!el.classList.contains('max'));
     addEventListener('kdong:seen', () => { for (const b of el.querySelectorAll('.chat-bots [data-bot]')) b.classList.toggle('new', unread(b.dataset.bot, this.sessions)); });
     // kdong: 봇 재시작(설정 바꾼 뒤 적용할 때). 하던 일이 끊기니 꼭 묻는다
     el.querySelector('[data-restart]').onclick = async () => {

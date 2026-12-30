@@ -11,6 +11,8 @@ const STALL_MS = 10 * 60e3; // 실행 중 10 분无动静 = 주의 필요
 const ABANDON_MS = 2 * 3600e3; // 실행 중 2 시간无动静 = 视为중단됨
 const DONE_MS = 30 * 60e3; // 结束 30 분内显示“방금 완료”
 const SLEEP_MS = 6 * 3600e3; // 6 시간无动静 = 잠듦，不在小镇里显示
+// kdong 12-30: 턴을 되살릴 수 없는 치명 에러(사용량/한도 소진). 매칭 시 열린 턴을 비정상 종료 처리
+const FATAL_ERR = /spend limit|usage limit|limit resets|usage-credits|rate limit|사용량 한도|한도.*(소진|초과|도달)/i;
 
 const emptyBucket = () => ({ prompts: 0, turns: 0, tools: 0, errors: 0, tokens: 0, output: 0, cacheRead: 0, minutes: new Set(), cats: {} });
 
@@ -181,6 +183,11 @@ export class Store {
         b.errors++;
         s.lastError = { tool: '실행', label: clip(ev.text, 60), ts, text: clip(ev.text, 160) };
         out = { kind: 'toolEnd', tool: 'error', cat: 'other', label: clip(ev.text, 40), isError: true, dur: 0 };
+        // kdong 12-30: 사용량·한도 소진 등 치명 에러는 턴을 비정상 종료로 닫는다(유령 '진행중' 방지)
+        if (s.turnActive && FATAL_ERR.test(ev.text || '')) {
+          s.turnActive = false; s.lastTurnEndAt = ts; s.lastTurnEndReason = 'error';
+          s.pending.clear(); s.hookWait = null; s.softWait = null;
+        }
         break;
     }
     s.turn?.record(ev, ts, pending);

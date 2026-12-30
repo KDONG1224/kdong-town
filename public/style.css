@@ -439,6 +439,7 @@ body.drawer-collapsed .minimap, body.drawer-collapsed .toasts { right: 16px; }
 /* kdong: 지휘 채팅 패널 — 카톡 느낌 */
 .chat-panel { position: fixed; top: 16px; right: 16px; bottom: 16px; width: 480px; z-index: 30; display: flex; flex-direction: column; background: #b2c7da; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; font-size: 14px; }
 .chat-panel[hidden] { display: none; }
+.chat-panel.max { left: 8px !important; top: 8px !important; right: 8px !important; bottom: 8px !important; width: auto !important; height: auto !important; }
 .chat-panel header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: rgba(255, 255, 255, 0.55); }
 .chat-panel header b { font-size: 15px; }
 .chat-bots { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: rgba(255, 255, 255, 0.35); scrollbar-width: none; }

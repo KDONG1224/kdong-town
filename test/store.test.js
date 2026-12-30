@@ -141,3 +141,20 @@ test('ingest 事件流程复用原接口归一化', () => {
   ] }), 4);
   assert.equal(store.sessionDetail('x').turnSummary.toolCalls, 1);
 });
+
+test('한도 소진 등 치명 에러는 열린 턴을 비정상 종료로 닫는다 (유령 진행중 방지)', () => {
+  const now = Date.now();
+  const { store, ev } = fixture(now);
+  ev('turnStart', 0, { prompt: '고척 아이파크 질문' });
+  // 치명 에러 전: working
+  assert.equal(store.status(store.session('s', 'demo'), now + 100).status, 'working');
+  ev('error', 200, { text: "You've hit your individual spend limit. Your Fable limit resets Jan 2, 2027" });
+  const st = store.status(store.session('s', 'demo'), now + 300);
+  assert.equal(st.status, 'done');       // working 아님 → 비정상 종료로 닫힘
+  assert.equal(st.reason, '이번 턴 비정상 종료');
+  // 일반(치명 아님) 에러는 턴 유지
+  const b = fixture(now);
+  b.ev('turnStart', 0, { prompt: 'x' });
+  b.ev('error', 100, { text: 'test failed' });
+  assert.equal(b.store.status(b.store.session('s', 'demo'), now + 200).status, 'working');
+});
